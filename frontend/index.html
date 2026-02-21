@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LEXAURA — African Regulatory Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --accent: #d4a017;
+            --accent-dim: rgba(212, 160, 23, 0.15);
+            --accent-blue: #2563eb;
+            --text-primary: #f9fafb;
+            --text-secondary: #9ca3af;
+            --border: #1f2937;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-secondary);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+        }
+
+        .logo-text {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 2px;
+        }
+
+        .jurisdiction-pills {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .jurisdiction-pills::-webkit-scrollbar { display: none; }
+
+        .pill {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+        .pill:hover { border-color: var(--accent); color: var(--text-primary); }
+        .pill.active {
+            background: var(--accent-dim);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Main */
+        .main { flex: 1; max-width: 860px; width: 100%; margin: 0 auto; padding: 24px 20px; }
+
+        /* Hero */
+        .hero {
+            text-align: center;
+            padding: 48px 0 36px;
+        }
+        .hero-tagline {
+            font-size: 15px;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+            margin-bottom: 32px;
+        }
+        .hero-tagline span { color: var(--accent); font-weight: 600; }
+
+        /* Search */
+        .search-wrap {
+            position: relative;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+        .search-input {
+            width: 100%;
+            padding: 16px 56px 16px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 16px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+        .search-input::placeholder { color: var(--text-secondary); }
+        .search-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: none;
+            background: var(--accent);
+            color: var(--bg-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            font-size: 18px;
+        }
+        .search-btn:hover { background: #e6b422; }
+        .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Examples */
+        .examples {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 20px;
+            max-width: 720px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .example-btn {
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+        .example-btn:hover {
+            border-color: var(--accent-blue);
+            color: var(--text-primary);
+            background: rgba(37, 99, 235, 0.1);
+        }
+
+        /* Answer */
+        .answer-section {
+            margin-top: 32px;
+            display: none;
+        }
+        .answer-section.visible { display: block; }
+
+        .answer-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .badge-category {
+            background: var(--accent-dim);
+            color: var(--accent);
+        }
+        .badge-time {
+            background: rgba(37, 99, 235, 0.12);
+            color: var(--accent-blue);
+        }
+        .badge-jurisdiction {
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--success);
+        }
+
+        .answer-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            line-height: 1.7;
+        }
+        .answer-card h1, .answer-card h2, .answer-card h3 { margin: 0; }
+        .answer-card p { margin: 8px 0; }
+        .answer-card strong { color: var(--accent); }
+        .answer-card ul, .answer-card ol { margin: 8px 0 8px 20px; }
+        .answer-card li { margin: 4px 0; }
+        .answer-card code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255,255,255,0.06);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        /* Loading shimmer */
+        .shimmer {
+            background: linear-gradient(90deg, var(--bg-card) 25%, #243050 50%, var(--bg-card) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+            height: 16px;
+            margin: 10px 0;
+        }
+        .shimmer.w80 { width: 80%; }
+        .shimmer.w60 { width: 60%; }
+        .shimmer.w90 { width: 90%; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* Sources */
+        .sources-panel {
+            margin-top: 16px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .sources-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        .sources-header:hover { background: var(--bg-card); }
+        .sources-header span { font-size: 14px; font-weight: 600; }
+        .sources-chevron {
+            transition: transform 0.3s;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .sources-panel.open .sources-chevron { transform: rotate(180deg); }
+        .sources-list {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease;
+        }
+        .sources-panel.open .sources-list { max-height: 600px; }
+        .source-item {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .source-info { flex: 1; }
+        .source-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .source-meta {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 3px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .source-snippet {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            line-height: 1.5;
+            opacity: 0.8;
+        }
+        .source-score {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--success);
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        /* History */
+        .history {
+            margin-top: 24px;
+            display: none;
+        }
+        .history.visible { display: block; }
+        .history-title {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+        .history-list { display: flex; flex-direction: column; gap: 4px; }
+        .history-item {
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-item:hover {
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        /* Footer */
+        .footer {
+            border-top: 1px solid var(--border);
+            background: var(--bg-secondary);
+            padding: 16px 24px;
+            text-align: center;
+        }
+        .footer-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .footer-stat { display: flex; align-items: center; gap: 6px; }
+        .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+        .footer-flags { font-size: 16px; letter-spacing: 4px; }
+
+        /* Init overlay */
+        .init-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 14, 26, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+        .init-overlay.hidden { opacity: 0; pointer-events: none; }
+        .init-spinner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .init-text { margin-top: 16px; color: var(--text-secondary); font-size: 14px; }
+        .init-bar {
+            width: 200px;
+            height: 3px;
+            background: var(--border);
+            border-radius: 3px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+        .init-bar-fill {
+            height: 100%;
+            width: 30%;
+            background: var(--accent);
+            border-radius: 3px;
+            animation: initPulse 2s ease-in-out infinite;
+        }
+        @keyframes initPulse { 0%,100% { width: 30%; } 50% { width: 70%; } }
+
+        /* Error */
+        .error-msg {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 10px;
+            padding: 16px 20px;
+            color: var(--error);
+            font-size: 14px;
+            margin-top: 16px;
+            display: none;
+        }
+        .error-msg.visible { display: block; }
+
+        @media (max-width: 640px) {
+            .header { padding: 12px 16px; }
+            .logo-text { font-size: 18px; }
+            .hero { padding: 32px 0 24px; }
+            .search-input { font-size: 15px; padding: 14px 50px 14px 16px; }
+            .answer-card { padding: 16px; }
+            .main { padding: 16px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Init Overlay -->
+<div class="init-overlay" id="initOverlay">
+    <div class="init-spinner"></div>
+    <div class="init-text">Initializing LEXAURA...</div>
+    <div class="init-bar"><div class="init-bar-fill"></div></div>
+</div>
+
+<!-- Header -->
+<header class="header">
+    <a class="logo" href="/">
+        <svg class="logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity="0.12"/>
+            <path d="M18 6L18 14M18 14L12 10M18 14L24 10" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="18" cy="18" r="3" fill="#d4a017"/>
+            <path d="M10 22H26" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M12 26H24" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M14 30H22" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="logo-text">LEXAURA</span>
+    </a>
+    <div class="jurisdiction-pills" id="jurisdictionPills">
+        <button class="pill active" data-j="all">All</button>
+        <button class="pill" data-j="nigeria">NG</button>
+        <button class="pill" data-j="ghana">GH</button>
+        <button class="pill" data-j="kenya">KE</button>
+        <button class="pill" data-j="south_africa">ZA</button>
+        <button class="pill" data-j="international">FATF</button>
+    </div>
+</header>
+
+<!-- Main Content -->
+<main class="main">
+    <section class="hero">
+        <div class="hero-tagline">African Regulatory Intelligence, <span>Powered by AI</span></div>
+        <div class="search-wrap">
+            <input class="search-input" id="searchInput" type="text"
+                   placeholder="Ask a compliance question..." maxlength="500"
+                   autocomplete="off">
+            <button class="search-btn" id="searchBtn" title="Search">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+        </div>
+        <div class="examples" id="examples">
+            <button class="example-btn">CBN KYC requirements for corporate accounts</button>
+            <button class="example-btn">FATF greylist African countries</button>
+            <button class="example-btn">STR filing threshold in Ghana</button>
+            <button class="example-btn">EDD for PEPs in Nigeria</button>
+            <button class="example-btn">AML penalties for Nigerian banks</button>
+            <button class="example-btn">Beneficial ownership definition — Ghana</button>
+            <button class="example-btn">Mobile money KYC tiers in Africa</button>
+        </div>
+    </section>
+
+    <!-- Error -->
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- Loading -->
+    <div class="answer-section" id="loadingSection">
+        <div class="answer-card">
+            <div class="shimmer w90"></div>
+            <div class="shimmer w80"></div>
+            <div class="shimmer w60"></div>
+            <div class="shimmer w90"></div>
+            <div class="shimmer w80"></div>
+        </div>
+    </div>
+
+    <!-- Answer -->
+    <section class="answer-section" id="answerSection">
+        <div class="answer-meta" id="answerMeta"></div>
+        <div class="answer-card" id="answerContent"></div>
+
+        <!-- Sources -->
+        <div class="sources-panel" id="sourcesPanel">
+            <div class="sources-header" id="sourcesHeader">
+                <span id="sourcesTitle">Sources (0)</span>
+                <span class="sources-chevron">&#9660;</span>
+            </div>
+            <div class="sources-list" id="sourcesList"></div>
+        </div>
+    </section>
+
+    <!-- History -->
+    <section class="history" id="historySection">
+        <div class="history-title">Recent Queries</div>
+        <div class="history-list" id="historyList"></div>
+    </section>
+</main>
+
+<!-- Footer -->
+<footer class="footer">
+    <div class="footer-content">
+        <span class="footer-flags">&#x1F1F3;&#x1F1EC; &#x1F1EC;&#x1F1ED; &#x1F1F0;&#x1F1EA; &#x1F1FF;&#x1F1E6;</span>
+        <span class="footer-stat"><span class="footer-dot"></span><span id="footerDocs">0</span> documents indexed</span>
+        <span class="footer-stat">Model: Claude 3.5 Haiku</span>
+        <span class="footer-stat">Vector DB: Qdrant</span>
+    </div>
+</footer>
+
+<script>
+(function() {
+    // State
+    let currentJurisdiction = 'all';
+    let isQuerying = false;
+
+    // DOM refs
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const answerSection = document.getElementById('answerSection');
+    const answerMeta = document.getElementById('answerMeta');
+    const answerContent = document.getElementById('answerContent');
+    const loadingSection = document.getElementById('loadingSection');
+    const errorMsg = document.getElementById('errorMsg');
+    const sourcesPanel = document.getElementById('sourcesPanel');
+    const sourcesHeader = document.getElementById('sourcesHeader');
+    const sourcesTitle = document.getElementById('sourcesTitle');
+    const sourcesList = document.getElementById('sourcesList');
+    const historySection = document.getElementById('historySection');
+    const historyList = document.getElementById('historyList');
+    const footerDocs = document.getElementById('footerDocs');
+    const initOverlay = document.getElementById('initOverlay');
+    const examples = document.getElementById('examples');
+    const pills = document.querySelectorAll('.pill');
+
+    // Simple markdown parser
+    function renderMarkdown(text) {
+        let html = text
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            // Bold
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            // Italic
+            .replace(/\*(.+?)\*/g, '<em>$1</em>')
+            // Inline code
+            .replace(/`(.+?)`/g, '<code>$1</code>')
+            // Headers
+            .replace(/^### (.+)$/gm, '<h3 style="margin:16px 0 8px;font-size:15px;">$1</h3>')
+            .replace(/^## (.+)$/gm, '<h2 style="margin:18px 0 8px;font-size:16px;">$1</h2>')
+            .replace(/^# (.+)$/gm, '<h1 style="margin:20px 0 10px;font-size:18px;">$1</h1>')
+            // Horizontal rule
+            .replace(/^---$/gm, '<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">')
+            // Unordered list items
+            .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+            // Numbered list items
+            .replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+
+        // Wrap consecutive <li> in <ul>
+        html = html.replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+        // Paragraphs
+        html = html.replace(/\n\n/g, '</p><p>');
+        html = '<p>' + html + '</p>';
+        html = html.replace(/<p>\s*<\/p>/g, '');
+        html = html.replace(/<p>\s*(<h[123])/g, '$1');
+        html = html.replace(/(<\/h[123]>)\s*<\/p>/g, '$1');
+        html = html.replace(/<p>\s*(<ul>)/g, '$1');
+        html = html.replace(/(<\/ul>)\s*<\/p>/g, '$1');
+        html = html.replace(/<p>\s*(<hr)/g, '$1');
+        return html;
+    }
+
+    // Jurisdiction pills
+    pills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            pills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            currentJurisdiction = pill.dataset.j;
+        });
+    });
+
+    // Example buttons
+    const exampleQuestions = [
+        "What are CBN's KYC requirements for opening a corporate bank account in Nigeria?",
+        "Which African countries are currently on the FATF greylist and what are the compliance implications?",
+        "What is the threshold for filing a suspicious transaction report in Ghana?",
+        "What enhanced due diligence measures apply to Politically Exposed Persons in Nigeria?",
+        "What are the penalties for AML compliance failures for Nigerian banks?",
+        "How does the Bank of Ghana define beneficial ownership for KYC purposes?",
+        "What are the transaction monitoring requirements for mobile money operators in Africa?"
+    ];
+    examples.querySelectorAll('.example-btn').forEach((btn, i) => {
+        btn.addEventListener('click', () => {
+            searchInput.value = exampleQuestions[i];
+            submitQuery();
+        });
+    });
+
+    // Sources toggle
+    sourcesHeader.addEventListener('click', () => {
+        sourcesPanel.classList.toggle('open');
+    });
+
+    // Search handlers
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !isQuerying) submitQuery();
+    });
+    searchBtn.addEventListener('click', () => { if (!isQuerying) submitQuery(); });
+
+    // History
+    function loadHistory() {
+        let history = [];
+        try { history = JSON.parse(localStorage.getItem('lexaura_history') || '[]'); } catch {}
+        if (history.length === 0) { historySection.classList.remove('visible'); return; }
+        historySection.classList.add('visible');
+        historyList.innerHTML = '';
+        history.slice(0, 5).forEach(q => {
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.textContent = q;
+            item.addEventListener('click', () => { searchInput.value = q; submitQuery(); });
+            historyList.appendChild(item);
+        });
+    }
+
+    function saveToHistory(question) {
+        let history = [];
+        try { history = JSON.parse(localStorage.getItem('lexaura_history') || '[]'); } catch {}
+        history = history.filter(q => q !== question);
+        history.unshift(question);
+        history = history.slice(0, 5);
+        localStorage.setItem('lexaura_history', JSON.stringify(history));
+        loadHistory();
+    }
+
+    // Main query
+    async function submitQuery() {
+        const question = searchInput.value.trim();
+        if (!question || isQuerying) return;
+
+        isQuerying = true;
+        searchBtn.disabled = true;
+        errorMsg.classList.remove('visible');
+        answerSection.classList.remove('visible');
+        loadingSection.classList.add('visible');
+        answerContent.innerHTML = '';
+        sourcesList.innerHTML = '';
+        sourcesPanel.classList.remove('open');
+        answerMeta.innerHTML = '';
+
+        saveToHistory(question);
+
+        try {
+            const res = await fetch('/api/query/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    question: question,
+                    jurisdiction: currentJurisdiction,
+                    top_k: 5
+                })
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || 'Request failed');
+            }
+
+            loadingSection.classList.remove('visible');
+            answerSection.classList.add('visible');
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let fullAnswer = '';
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+
+                for (const line of lines) {
+                    if (!line.startsWith('data: ')) continue;
+                    const jsonStr = line.slice(6).trim();
+                    if (!jsonStr) continue;
+
+                    try {
+                        const data = JSON.parse(jsonStr);
+
+                        if (data.type === 'sources') {
+                            renderSources(data.sources);
+                            if (data.category) {
+                                answerMeta.innerHTML += '<span class="badge badge-category">' + escHtml(data.category) + '</span>';
+                            }
+                        } else if (data.type === 'token') {
+                            fullAnswer += data.token;
+                            answerContent.innerHTML = renderMarkdown(fullAnswer);
+                        } else if (data.type === 'done') {
+                            const jLabel = currentJurisdiction === 'all' ? 'All Jurisdictions' : currentJurisdiction.replace('_', ' ');
+                            answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
+                            answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(jLabel) + '</span>';
+                        }
+                    } catch {}
+                }
+            }
+
+            answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        } catch (err) {
+            loadingSection.classList.remove('visible');
+            errorMsg.textContent = err.message || "We couldn't process your question. Please try rephrasing or check your connection.";
+            errorMsg.classList.add('visible');
+        } finally {
+            isQuerying = false;
+            searchBtn.disabled = false;
+        }
+    }
+
+    function renderSources(sources) {
+        sourcesTitle.textContent = 'Sources (' + sources.length + ')';
+        sourcesList.innerHTML = '';
+        sources.forEach(s => {
+            const item = document.createElement('div');
+            item.className = 'source-item';
+            item.innerHTML =
+                '<div class="source-info">' +
+                    '<div class="source-title">' + escHtml(s.title) + '</div>' +
+                    '<div class="source-meta">' + escHtml(s.body) + ' &middot; ' + escHtml(s.country) + ' &middot; ' + s.year + '</div>' +
+                    '<div class="source-snippet">' + escHtml(s.snippet) + '</div>' +
+                '</div>' +
+                '<div class="source-score">' + (s.relevance_score).toFixed(2) + '</div>';
+            sourcesList.appendChild(item);
+        });
+    }
+
+    function escHtml(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+    }
+
+    // Health polling
+    async function checkHealth() {
+        try {
+            const res = await fetch('/health');
+            const data = await res.json();
+            footerDocs.textContent = data.documents_indexed || 0;
+            if (data.status === 'ok') {
+                initOverlay.classList.add('hidden');
+                return true;
+            }
+        } catch {}
+        return false;
+    }
+
+    async function pollHealth() {
+        const ready = await checkHealth();
+        if (!ready) {
+            setTimeout(pollHealth, 3000);
+        }
+    }
+
+    // Init
+    loadHistory();
+    pollHealth();
+})();
+</script>
+</body>
+</html>
