@@ -113,7 +113,7 @@ async def health_check():
     return HealthResponse(
         status="initializing" if ingestion_status["running"] else "ok",
         documents_indexed=count,
-        model="claude-3-5-haiku",
+        model="gemini-2.5-flash",
         vector_db="qdrant",
         environment=settings.environment,
     )

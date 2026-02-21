@@ -22,7 +22,7 @@ cd /opt/lexaura
 echo "[3/7] Configuring environment..."
 if [ ! -f .env ]; then
     cp .env.example .env
-    echo "Edit /opt/lexaura/.env with your ANTHROPIC_API_KEY before continuing"
+    echo "Edit /opt/lexaura/.env with your GOOGLE_API_KEY before continuing"
     echo "Run: nano /opt/lexaura/.env"
     exit 1
 fi

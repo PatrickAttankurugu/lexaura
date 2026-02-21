@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    anthropic_api_key: str = ""
+    google_api_key: str = ""
     qdrant_host: str = "localhost"
     qdrant_port: int = 6333
     environment: str = "development"

@@ -4,6 +4,8 @@
 
 LEXAURA is an AI-powered regulatory intelligence platform for African financial institutions. Compliance officers can ask questions in natural language and receive instant, cited answers about African financial regulations.
 
+Available as both a **REST API** (FastAPI) and an **MCP server** (FastMCP) — any MCP-compatible client (Claude Desktop, Cursor, etc.) can query African regulations as a tool.
+
 ---
 
 ## Covered Jurisdictions
@@ -22,9 +24,9 @@ LEXAURA is an AI-powered regulatory intelligence platform for African financial 
 
 ```
 1. QUERY          2. RETRIEVE              3. GENERATE
-   User asks a       Semantic search          Claude generates a
-   compliance  --->  across regulatory  --->  structured answer
-   question          documents (Qdrant)       with citations
+   User asks a       Semantic search          Gemini 2.5 Flash
+   compliance  --->  across regulatory  --->  generates a structured
+   question          documents (Qdrant)       answer with citations
 ```
 
 ---
@@ -32,18 +34,24 @@ LEXAURA is an AI-powered regulatory intelligence platform for African financial 
 ## Architecture
 
 ```
-┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│  Frontend    │────>│  FastAPI     │────>│  Qdrant     │
-│  (HTML/JS)  │<────│  Backend     │<────│  Vector DB  │
-└─────────────┘     └──────┬───────┘     └─────────────┘
-                           │
-                    ┌──────┴───────┐
-                    │  Claude API  │
-                    │  (Haiku)     │
-                    └──────────────┘
+                    ┌──────────────────┐
+                    │  MCP Clients     │
+                    │  (Claude Desktop,│
+                    │   Cursor, etc.)  │
+                    └────────┬─────────┘
+                             │ MCP Protocol
+┌─────────────┐     ┌───────┴────────┐     ┌─────────────┐
+│  Frontend    │────>│  FastAPI +     │────>│  Qdrant     │
+│  (HTML/JS)  │<────│  FastMCP       │<────│  Vector DB  │
+└─────────────┘     └───────┬────────┘     └─────────────┘
+                            │
+                     ┌──────┴───────┐
+                     │  Gemini 2.5  │
+                     │  Flash       │
+                     └──────────────┘
 ```
 
-**Stack:** Python 3.11 / FastAPI / LangChain / Qdrant / Sentence Transformers / Anthropic Claude / Single-file HTML frontend
+**Stack:** Python 3.11 / FastAPI / FastMCP / LangChain / Qdrant / Sentence Transformers / Google Gemini 2.5 Flash
 
 ---
 
@@ -51,12 +59,12 @@ LEXAURA is an AI-powered regulatory intelligence platform for African financial 
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/yourusername/lexaura.git
+git clone https://github.com/PatrickAttankurugu/lexaura.git
 cd lexaura
 
 # 2. Set up environment
 cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
+# Edit .env and add your GOOGLE_API_KEY
 
 # 3. Start with Docker Compose
 docker-compose up --build
@@ -67,7 +75,47 @@ docker-compose up --build
 
 ---
 
-## API Endpoints
+## MCP Server
+
+LEXAURA exposes regulatory intelligence as MCP tools that any compatible client can use.
+
+### Available Tools
+
+| Tool | Description |
+|------|-------------|
+| `query_regulations` | Ask compliance questions with jurisdiction filtering and cited answers |
+| `list_documents` | List all indexed regulatory documents |
+| `health_check` | Check system status and document counts |
+
+### Usage
+
+```bash
+# Run the MCP server (stdio transport for Claude Desktop / Cursor)
+fastmcp run backend/mcp_server.py
+
+# Dev mode with MCP Inspector
+fastmcp dev backend/mcp_server.py
+```
+
+### Claude Desktop Configuration
+
+Add to your `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "lexaura": {
+      "command": "fastmcp",
+      "args": ["run", "backend/mcp_server.py"],
+      "cwd": "/path/to/lexaura"
+    }
+  }
+}
+```
+
+---
+
+## REST API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -109,11 +157,12 @@ The deployment script installs Docker, Nginx, builds containers, runs ingestion,
 lexaura/
 ├── backend/
 │   ├── main.py              # FastAPI app + routes
+│   ├── mcp_server.py        # FastMCP server with regulatory tools
 │   ├── config.py            # Settings (pydantic-settings)
 │   ├── models.py            # Request/response models
 │   ├── ingestion/           # Document loading, chunking, embedding
 │   ├── retrieval/           # Qdrant vector search
-│   ├── generation/          # Claude API + prompts
+│   ├── generation/          # Gemini API + prompts
 │   └── data/                # Regulatory sources + fallback content
 ├── frontend/
 │   └── index.html           # Single-file frontend

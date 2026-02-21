@@ -1,8 +1,9 @@
-"""Claude API call with streaming support."""
+"""Gemini 2.5 Flash API call with streaming support."""
 
 from collections.abc import AsyncGenerator
 
-import anthropic
+from google import genai
+from google.genai import types
 
 from backend.config import settings
 from backend.generation.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
@@ -46,40 +47,49 @@ def build_context(sources: list[dict]) -> str:
     return "\n---\n".join(parts)
 
 
+def _get_client() -> genai.Client:
+    """Create a Gemini client."""
+    return genai.Client(api_key=settings.google_api_key)
+
+
 def generate_answer(question: str, sources: list[dict], jurisdiction: str = "all") -> str:
-    """Generate a complete answer using Claude (non-streaming)."""
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    """Generate a complete answer using Gemini 2.5 Flash (non-streaming)."""
+    client = _get_client()
     context = build_context(sources)
     user_prompt = USER_PROMPT_TEMPLATE.format(
         question=question, jurisdiction=jurisdiction, context=context
     )
 
-    message = client.messages.create(
-        model="claude-3-5-haiku-20241022",
-        max_tokens=settings.max_tokens,
-        temperature=settings.temperature,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": user_prompt}],
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            max_output_tokens=settings.max_tokens,
+            temperature=settings.temperature,
+        ),
     )
-    return message.content[0].text
+    return response.text
 
 
 async def generate_answer_stream(
     question: str, sources: list[dict], jurisdiction: str = "all"
 ) -> AsyncGenerator[str, None]:
-    """Generate a streaming answer using Claude."""
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    """Generate a streaming answer using Gemini 2.5 Flash."""
+    client = _get_client()
     context = build_context(sources)
     user_prompt = USER_PROMPT_TEMPLATE.format(
         question=question, jurisdiction=jurisdiction, context=context
     )
 
-    with client.messages.stream(
-        model="claude-3-5-haiku-20241022",
-        max_tokens=settings.max_tokens,
-        temperature=settings.temperature,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": user_prompt}],
-    ) as stream:
-        for text in stream.text_stream:
-            yield text
+    for chunk in client.models.generate_content_stream(
+        model="gemini-2.5-flash",
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            max_output_tokens=settings.max_tokens,
+            temperature=settings.temperature,
+        ),
+    ):
+        if chunk.text:
+            yield chunk.text

@@ -1,4 +1,4 @@
-"""System and user prompt templates for Claude API."""
+"""System and user prompt templates for Gemini API."""
 
 SYSTEM_PROMPT = """You are LEXAURA, an expert AI regulatory intelligence assistant specializing in African financial compliance regulations. You help compliance officers, legal teams, and financial institutions understand and apply African regulatory requirements.
 
