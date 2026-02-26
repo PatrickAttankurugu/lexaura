@@ -671,6 +671,10 @@
 
 <script>
 (function() {
+    // API base URL — empty string means same-origin (local dev),
+    // set to full backend URL for split deployment (e.g. Vercel frontend + AWS backend)
+    const API_BASE = window.LEXAURA_API_BASE || '';
+
     // State
     let currentJurisdiction = 'all';
     let isQuerying = false;
@@ -870,7 +874,7 @@
         saveToHistory(question);
 
         try {
-            const res = await fetch('/api/query/stream', {
+            const res = await fetch(API_BASE + '/api/query/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -981,7 +985,7 @@
     // Health polling
     async function checkHealth() {
         try {
-            var res = await fetch('/health');
+            var res = await fetch(API_BASE + '/health');
             var data = await res.json();
             footerDocs.textContent = data.documents_indexed || 0;
             if (data.status === 'ok') {
