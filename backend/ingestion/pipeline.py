@@ -42,6 +42,11 @@ async def run_ingestion(force: bool = False) -> dict:
                 "chunks_indexed": 0,
                 "existing_points": collection_info.points_count,
             }
+    else:
+        # Clear existing data to avoid duplicates on force re-ingestion
+        logger.info("clearing_collection_for_reingestion")
+        client.delete_collection(settings.collection_name)
+        ensure_collection(client)
 
     all_chunks: list[dict] = []
     docs_processed = 0

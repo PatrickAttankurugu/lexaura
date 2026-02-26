@@ -14,7 +14,6 @@ from fastmcp import FastMCP
 
 from backend.config import settings
 from backend.generation.generator import (
-    build_context,
     classify_query,
     generate_answer,
 )
@@ -41,7 +40,7 @@ mcp = FastMCP(
 
 
 @mcp.tool()
-def query_regulations(
+async def query_regulations(
     question: str,
     jurisdiction: str = "all",
     top_k: int = 5,
@@ -60,7 +59,7 @@ def query_regulations(
     if not sources:
         return "No relevant regulatory documents found for this query. Try broadening the jurisdiction filter or rephrasing your question."
 
-    answer = generate_answer(question=question, sources=sources, jurisdiction=jurisdiction)
+    answer = await generate_answer(question=question, sources=sources, jurisdiction=jurisdiction)
     category = classify_query(question)
 
     source_citations = "\n".join(
@@ -128,7 +127,7 @@ def health_check() -> str:
         return (
             f"Status: OK\n"
             f"Documents indexed: {count} chunks\n"
-            f"LLM: Gemini 2.5 Flash\n"
+            f"LLM: {settings.llm_model}\n"
             f"Vector DB: Qdrant ({settings.qdrant_host}:{settings.qdrant_port})\n"
             f"Embedding model: {settings.embedding_model}\n"
             f"Environment: {settings.environment}"

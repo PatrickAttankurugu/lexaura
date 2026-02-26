@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LEXAURA — African Regulatory Intelligence</title>
+    <meta name="description" content="AI-powered regulatory intelligence platform for African financial institutions. Instant, cited answers about CBN, Bank of Ghana, FATF, and more.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='8' fill='%23d4a017' fill-opacity='0.9'/><text x='18' y='24' font-size='20' text-anchor='middle' fill='%230a0e1a' font-family='serif' font-weight='bold'>L</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -22,6 +24,7 @@
             --border: #1f2937;
             --success: #10b981;
             --error: #ef4444;
+            --warning: #f59e0b;
         }
 
         html { scroll-behavior: smooth; }
@@ -156,6 +159,23 @@
         .search-btn:hover { background: #e6b422; }
         .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+        .search-hint {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            opacity: 0.6;
+        }
+        .search-hint kbd {
+            display: inline-block;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 3px;
+        }
+
         /* Examples */
         .examples {
             display: flex;
@@ -191,11 +211,16 @@
         }
         .answer-section.visible { display: block; }
 
+        .answer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
         .answer-meta {
             display: flex;
             align-items: center;
             gap: 10px;
-            margin-bottom: 16px;
             flex-wrap: wrap;
         }
         .badge {
@@ -219,12 +244,31 @@
             color: var(--success);
         }
 
+        /* Streaming indicator */
+        .streaming-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--accent);
+            font-weight: 500;
+        }
+        .streaming-indicator .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 1.2s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
+
         .answer-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 24px;
             line-height: 1.7;
+            position: relative;
         }
         .answer-card h1, .answer-card h2, .answer-card h3 { margin: 0; }
         .answer-card p { margin: 8px 0; }
@@ -239,18 +283,53 @@
             font-size: 13px;
         }
 
-        /* Loading shimmer */
+        /* Copy button */
+        .copy-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            z-index: 2;
+        }
+        .copy-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .copy-btn.copied {
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        /* Loading shimmer — improved skeleton */
+        .shimmer-skeleton {
+            padding: 24px;
+        }
         .shimmer {
             background: linear-gradient(90deg, var(--bg-card) 25%, #243050 50%, var(--bg-card) 75%);
             background-size: 200% 100%;
             animation: shimmer 1.5s infinite;
-            border-radius: 8px;
-            height: 16px;
+            border-radius: 6px;
             margin: 10px 0;
         }
+        .shimmer-title { height: 20px; width: 45%; margin-bottom: 20px; }
+        .shimmer-line { height: 14px; }
+        .shimmer.w95 { width: 95%; }
         .shimmer.w80 { width: 80%; }
         .shimmer.w60 { width: 60%; }
         .shimmer.w90 { width: 90%; }
+        .shimmer.w70 { width: 70%; }
+        .shimmer-divider { height: 1px; width: 100%; background: var(--border); margin: 16px 0; }
+        .shimmer-source { height: 12px; width: 50%; margin-top: 8px; }
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
         /* Sources */
@@ -314,6 +393,15 @@
             font-family: 'JetBrains Mono', monospace;
             white-space: nowrap;
         }
+        .source-stale {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            color: var(--warning);
+            margin-top: 4px;
+            font-weight: 500;
+        }
 
         /* History */
         .history {
@@ -366,6 +454,31 @@
         .footer-stat { display: flex; align-items: center; gap: 6px; }
         .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
         .footer-flags { font-size: 16px; letter-spacing: 4px; }
+
+        .footer-badges {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .tech-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .tech-badge-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+        }
 
         /* Init overlay */
         .init-overlay {
@@ -427,6 +540,7 @@
             .search-input { font-size: 15px; padding: 14px 50px 14px 16px; }
             .answer-card { padding: 16px; }
             .main { padding: 16px 12px; }
+            .search-hint { display: none; }
         }
     </style>
 </head>
@@ -469,11 +583,13 @@
         <div class="search-wrap">
             <input class="search-input" id="searchInput" type="text"
                    placeholder="Ask a compliance question..." maxlength="500"
-                   autocomplete="off">
+                   autocomplete="off" aria-label="Compliance question search"
+                   role="searchbox">
             <button class="search-btn" id="searchBtn" title="Search">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
         </div>
+        <div class="search-hint"><kbd>/</kbd> to focus &middot; <kbd>Enter</kbd> to submit &middot; <kbd>Esc</kbd> to clear</div>
         <div class="examples" id="examples">
             <button class="example-btn">CBN KYC requirements for corporate accounts</button>
             <button class="example-btn">FATF greylist African countries</button>
@@ -490,19 +606,36 @@
 
     <!-- Loading -->
     <div class="answer-section" id="loadingSection">
-        <div class="answer-card">
-            <div class="shimmer w90"></div>
-            <div class="shimmer w80"></div>
-            <div class="shimmer w60"></div>
-            <div class="shimmer w90"></div>
-            <div class="shimmer w80"></div>
+        <div class="answer-card shimmer-skeleton">
+            <div class="shimmer shimmer-title"></div>
+            <div class="shimmer shimmer-line w95"></div>
+            <div class="shimmer shimmer-line w80"></div>
+            <div class="shimmer shimmer-line w90"></div>
+            <div class="shimmer-divider"></div>
+            <div class="shimmer shimmer-line w70"></div>
+            <div class="shimmer shimmer-line w95"></div>
+            <div class="shimmer shimmer-line w60"></div>
+            <div class="shimmer-divider"></div>
+            <div class="shimmer shimmer-source"></div>
+            <div class="shimmer shimmer-source" style="width:35%"></div>
         </div>
     </div>
 
     <!-- Answer -->
     <section class="answer-section" id="answerSection">
-        <div class="answer-meta" id="answerMeta"></div>
-        <div class="answer-card" id="answerContent"></div>
+        <div class="answer-header">
+            <div class="answer-meta" id="answerMeta"></div>
+            <div class="streaming-indicator" id="streamingIndicator" style="display:none">
+                <span class="pulse-dot"></span>
+                <span>Analyzing regulations...</span>
+            </div>
+        </div>
+        <div class="answer-card" id="answerCard">
+            <button class="copy-btn" id="copyBtn" title="Copy answer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            </button>
+            <div id="answerContent"></div>
+        </div>
 
         <!-- Sources -->
         <div class="sources-panel" id="sourcesPanel">
@@ -526,8 +659,13 @@
     <div class="footer-content">
         <span class="footer-flags">&#x1F1F3;&#x1F1EC; &#x1F1EC;&#x1F1ED; &#x1F1F0;&#x1F1EA; &#x1F1FF;&#x1F1E6;</span>
         <span class="footer-stat"><span class="footer-dot"></span><span id="footerDocs">0</span> documents indexed</span>
-        <span class="footer-stat">Model: Gemini 2.5 Flash</span>
         <span class="footer-stat">Vector DB: Qdrant</span>
+    </div>
+    <div class="footer-badges">
+        <span class="tech-badge"><span class="tech-badge-dot" style="background:#4285F4"></span>Gemini 2.5 Flash</span>
+        <span class="tech-badge"><span class="tech-badge-dot" style="background:#DC382C"></span>Qdrant</span>
+        <span class="tech-badge"><span class="tech-badge-dot" style="background:#6366f1"></span>FastMCP</span>
+        <span class="tech-badge"><span class="tech-badge-dot" style="background:#009688"></span>FastAPI</span>
     </div>
 </footer>
 
@@ -536,6 +674,7 @@
     // State
     let currentJurisdiction = 'all';
     let isQuerying = false;
+    let rawAnswer = '';
 
     // DOM refs
     const searchInput = document.getElementById('searchInput');
@@ -543,6 +682,7 @@
     const answerSection = document.getElementById('answerSection');
     const answerMeta = document.getElementById('answerMeta');
     const answerContent = document.getElementById('answerContent');
+    const answerCard = document.getElementById('answerCard');
     const loadingSection = document.getElementById('loadingSection');
     const errorMsg = document.getElementById('errorMsg');
     const sourcesPanel = document.getElementById('sourcesPanel');
@@ -555,41 +695,88 @@
     const initOverlay = document.getElementById('initOverlay');
     const examples = document.getElementById('examples');
     const pills = document.querySelectorAll('.pill');
+    const copyBtn = document.getElementById('copyBtn');
+    const streamingIndicator = document.getElementById('streamingIndicator');
 
-    // Simple markdown parser
+    // Markdown parser — handles headings, bold, italic, code, lists, hr
     function renderMarkdown(text) {
+        // Escape HTML entities first
         let html = text
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            // Bold
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            // Italic
-            .replace(/\*(.+?)\*/g, '<em>$1</em>')
-            // Inline code
-            .replace(/`(.+?)`/g, '<code>$1</code>')
-            // Headers
-            .replace(/^### (.+)$/gm, '<h3 style="margin:16px 0 8px;font-size:15px;">$1</h3>')
-            .replace(/^## (.+)$/gm, '<h2 style="margin:18px 0 8px;font-size:16px;">$1</h2>')
-            .replace(/^# (.+)$/gm, '<h1 style="margin:20px 0 10px;font-size:18px;">$1</h1>')
-            // Horizontal rule
-            .replace(/^---$/gm, '<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">')
-            // Unordered list items
-            .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
-            // Numbered list items
-            .replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-        // Wrap consecutive <li> in <ul>
-        html = html.replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
-        // Paragraphs
-        html = html.replace(/\n\n/g, '</p><p>');
-        html = '<p>' + html + '</p>';
-        html = html.replace(/<p>\s*<\/p>/g, '');
-        html = html.replace(/<p>\s*(<h[123])/g, '$1');
-        html = html.replace(/(<\/h[123]>)\s*<\/p>/g, '$1');
-        html = html.replace(/<p>\s*(<ul>)/g, '$1');
-        html = html.replace(/(<\/ul>)\s*<\/p>/g, '$1');
-        html = html.replace(/<p>\s*(<hr)/g, '$1');
-        return html;
+        // Split into blocks by double newline for proper paragraph handling
+        var blocks = html.split(/\n\n+/);
+        var out = [];
+        for (var b = 0; b < blocks.length; b++) {
+            var block = blocks[b].trim();
+            if (!block) continue;
+
+            // Heading
+            if (/^#{1,3} /.test(block)) {
+                block = block
+                    .replace(/^### (.+)$/gm, '<h3 style="margin:16px 0 8px;font-size:15px;">$1</h3>')
+                    .replace(/^## (.+)$/gm, '<h2 style="margin:18px 0 8px;font-size:16px;">$1</h2>')
+                    .replace(/^# (.+)$/gm, '<h1 style="margin:20px 0 10px;font-size:18px;">$1</h1>');
+                out.push(block);
+                continue;
+            }
+
+            // Horizontal rule
+            if (/^---$/.test(block)) {
+                out.push('<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">');
+                continue;
+            }
+
+            // List block (unordered or ordered)
+            if (/^[-*] |\d+\. /.test(block)) {
+                var items = block.split('\n');
+                var listItems = '';
+                for (var li = 0; li < items.length; li++) {
+                    var item = items[li].replace(/^[-*] (.+)$/, '$1').replace(/^\d+\. (.+)$/, '$1');
+                    item = inlineFormat(item);
+                    listItems += '<li>' + item + '</li>';
+                }
+                out.push('<ul>' + listItems + '</ul>');
+                continue;
+            }
+
+            // Regular paragraph
+            var lines = block.split('\n');
+            var paraHtml = '';
+            for (var pl = 0; pl < lines.length; pl++) {
+                paraHtml += inlineFormat(lines[pl]);
+                if (pl < lines.length - 1) paraHtml += '<br>';
+            }
+            out.push('<p>' + paraHtml + '</p>');
+        }
+        return out.join('');
     }
+
+    function inlineFormat(text) {
+        return text
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>')
+            .replace(/`(.+?)`/g, '<code>$1</code>');
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // "/" to focus search (when not already typing in input)
+        if (e.key === '/' && document.activeElement !== searchInput) {
+            e.preventDefault();
+            searchInput.focus();
+        }
+        // Ctrl+K to focus search
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+            e.preventDefault();
+            searchInput.focus();
+        }
+        // Escape to clear and refocus
+        if (e.key === 'Escape') {
+            searchInput.value = '';
+            searchInput.focus();
+        }
+    });
 
     // Jurisdiction pills
     pills.forEach(pill => {
@@ -620,6 +807,15 @@
     // Sources toggle
     sourcesHeader.addEventListener('click', () => {
         sourcesPanel.classList.toggle('open');
+    });
+
+    // Copy button
+    copyBtn.addEventListener('click', () => {
+        if (!rawAnswer) return;
+        navigator.clipboard.writeText(rawAnswer).then(() => {
+            copyBtn.classList.add('copied');
+            setTimeout(() => copyBtn.classList.remove('copied'), 1500);
+        });
     });
 
     // Search handlers
@@ -661,6 +857,7 @@
 
         isQuerying = true;
         searchBtn.disabled = true;
+        rawAnswer = '';
         errorMsg.classList.remove('visible');
         answerSection.classList.remove('visible');
         loadingSection.classList.add('visible');
@@ -668,6 +865,7 @@
         sourcesList.innerHTML = '';
         sourcesPanel.classList.remove('open');
         answerMeta.innerHTML = '';
+        streamingIndicator.style.display = 'none';
 
         saveToHistory(question);
 
@@ -689,6 +887,7 @@
 
             loadingSection.classList.remove('visible');
             answerSection.classList.add('visible');
+            streamingIndicator.style.display = 'flex';
 
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
@@ -720,18 +919,28 @@
                             fullAnswer += data.token;
                             answerContent.innerHTML = renderMarkdown(fullAnswer);
                         } else if (data.type === 'done') {
+                            streamingIndicator.style.display = 'none';
+                            rawAnswer = fullAnswer;
                             const jLabel = currentJurisdiction === 'all' ? 'All Jurisdictions' : currentJurisdiction.replace('_', ' ');
                             answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
                             answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(jLabel) + '</span>';
+                        } else if (data.type === 'error') {
+                            streamingIndicator.style.display = 'none';
+                            answerContent.innerHTML = '<p style="color:var(--error)">' + escHtml(data.message || 'Generation failed. Please try again.') + '</p>';
                         }
                     } catch {}
                 }
             }
 
+            // Hide streaming indicator in case stream ends without 'done' event
+            streamingIndicator.style.display = 'none';
+            if (fullAnswer) rawAnswer = fullAnswer;
+
             answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         } catch (err) {
             loadingSection.classList.remove('visible');
+            streamingIndicator.style.display = 'none';
             errorMsg.textContent = err.message || "We couldn't process your question. Please try rephrasing or check your connection.";
             errorMsg.classList.add('visible');
         } finally {
@@ -743,14 +952,20 @@
     function renderSources(sources) {
         sourcesTitle.textContent = 'Sources (' + sources.length + ')';
         sourcesList.innerHTML = '';
-        sources.forEach(s => {
-            const item = document.createElement('div');
+        var currentYear = new Date().getFullYear();
+        sources.forEach(function(s) {
+            var item = document.createElement('div');
             item.className = 'source-item';
+            var staleWarning = '';
+            if (s.year && (currentYear - s.year) > 2) {
+                staleWarning = '<div class="source-stale"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg> Verify currency — source from ' + s.year + '</div>';
+            }
             item.innerHTML =
                 '<div class="source-info">' +
                     '<div class="source-title">' + escHtml(s.title) + '</div>' +
                     '<div class="source-meta">' + escHtml(s.body) + ' &middot; ' + escHtml(s.country) + ' &middot; ' + s.year + '</div>' +
                     '<div class="source-snippet">' + escHtml(s.snippet) + '</div>' +
+                    staleWarning +
                 '</div>' +
                 '<div class="source-score">' + (s.relevance_score).toFixed(2) + '</div>';
             sourcesList.appendChild(item);
@@ -758,7 +973,7 @@
     }
 
     function escHtml(str) {
-        const d = document.createElement('div');
+        var d = document.createElement('div');
         d.textContent = str;
         return d.innerHTML;
     }
@@ -766,8 +981,8 @@
     // Health polling
     async function checkHealth() {
         try {
-            const res = await fetch('/health');
-            const data = await res.json();
+            var res = await fetch('/health');
+            var data = await res.json();
             footerDocs.textContent = data.documents_indexed || 0;
             if (data.status === 'ok') {
                 initOverlay.classList.add('hidden');
@@ -777,10 +992,20 @@
         return false;
     }
 
+    var healthAttempts = 0;
+    var maxHealthAttempts = 40; // 40 * 3s = 2 minutes max wait
+
     async function pollHealth() {
-        const ready = await checkHealth();
+        healthAttempts++;
+        var ready = await checkHealth();
         if (!ready) {
-            setTimeout(pollHealth, 3000);
+            if (healthAttempts >= maxHealthAttempts) {
+                // Timeout — hide overlay and let user try anyway
+                initOverlay.classList.add('hidden');
+                document.querySelector('.init-text').textContent = 'Connection timeout — retrying in background';
+            } else {
+                setTimeout(pollHealth, 3000);
+            }
         }
     }
 

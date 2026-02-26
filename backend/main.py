@@ -1,14 +1,20 @@
 """FastAPI application — routes, startup, and middleware."""
 
 import asyncio
+import hashlib
+import json
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from backend.config import settings
 from backend.generation.generator import (
@@ -24,12 +30,45 @@ from backend.models import (
     QueryResponse,
     SourceDocument,
 )
-from backend.retrieval.retriever import retrieve
+from backend.retrieval.retriever import aretrieve, VALID_JURISDICTIONS
 from backend.retrieval.vector_store import get_qdrant_client, get_collection_count
 from backend.utils.logger import get_logger, setup_logging
 
 logger = get_logger("main")
 
+# --- Rate limiter ---
+limiter = Limiter(key_func=get_remote_address)
+
+# --- Response cache (LRU with TTL) ---
+_cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+CACHE_TTL = 3600  # 1 hour
+CACHE_MAX = 100
+_cache_lock = asyncio.Lock()
+
+
+def _cache_key(question: str, jurisdiction: str) -> str:
+    return hashlib.sha256(f"{question.lower().strip()}|{jurisdiction}".encode()).hexdigest()
+
+
+async def _cache_get(key: str) -> dict | None:
+    async with _cache_lock:
+        if key in _cache:
+            ts, data = _cache[key]
+            if time.time() - ts < CACHE_TTL:
+                _cache.move_to_end(key)
+                return data
+            del _cache[key]
+    return None
+
+
+async def _cache_set(key: str, data: dict) -> None:
+    async with _cache_lock:
+        _cache[key] = (time.time(), data)
+        if len(_cache) > CACHE_MAX:
+            _cache.popitem(last=False)
+
+
+# --- Ingestion state ---
 ingestion_status = {"running": False, "completed": False, "error": None}
 
 
@@ -78,9 +117,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Rate limiting
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# CORS — configurable per environment
+origins = [o.strip() for o in settings.allowed_origins.split(",")]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -90,6 +135,36 @@ app.add_middleware(
 frontend_dir = Path(__file__).parent.parent / "frontend"
 if frontend_dir.exists():
     app.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
+
+
+def _format_sources(sources: list[dict]) -> list[SourceDocument]:
+    """Format retrieved sources into response models."""
+    return [
+        SourceDocument(
+            title=s["source_title"],
+            body=s["regulatory_body"],
+            country=s["country"],
+            year=s["year"],
+            snippet=s["text"][:150],
+            relevance_score=s["relevance_score"],
+        )
+        for s in sources
+    ]
+
+
+def _require_admin(api_key: str | None) -> None:
+    """Verify admin API key if one is configured."""
+    if settings.admin_api_key and api_key != settings.admin_api_key:
+        raise HTTPException(status_code=403, detail="Invalid or missing admin API key.")
+
+
+def _validate_jurisdiction(jurisdiction: str) -> None:
+    """Raise 422 if jurisdiction is not recognized."""
+    if jurisdiction.lower() not in VALID_JURISDICTIONS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid jurisdiction '{jurisdiction}'. Must be one of: {', '.join(sorted(VALID_JURISDICTIONS))}",
+        )
 
 
 @app.get("/")
@@ -113,15 +188,18 @@ async def health_check():
     return HealthResponse(
         status="initializing" if ingestion_status["running"] else "ok",
         documents_indexed=count,
-        model="gemini-2.5-flash",
+        model=settings.llm_model,
         vector_db="qdrant",
         environment=settings.environment,
     )
 
 
 @app.post("/api/query", response_model=QueryResponse)
-async def query(request: QueryRequest):
+@limiter.limit(settings.rate_limit_query)
+async def query(body: QueryRequest, request: Request):
     """Answer a regulatory compliance question with citations."""
+    _validate_jurisdiction(body.jurisdiction)
+
     if ingestion_status["running"]:
         raise HTTPException(
             status_code=503,
@@ -130,10 +208,18 @@ async def query(request: QueryRequest):
 
     start = time.time()
 
-    sources = retrieve(
-        question=request.question,
-        jurisdiction=request.jurisdiction,
-        top_k=request.top_k,
+    # Check cache
+    ck = _cache_key(body.question, body.jurisdiction)
+    cached = await _cache_get(ck)
+    if cached:
+        logger.info("cache_hit", question=body.question[:80])
+        cached["processing_time_ms"] = 0
+        return QueryResponse(**cached)
+
+    sources = await aretrieve(
+        question=body.question,
+        jurisdiction=body.jurisdiction,
+        top_k=body.top_k,
     )
 
     if not sources:
@@ -142,47 +228,52 @@ async def query(request: QueryRequest):
             detail="No relevant regulatory documents found. Try rephrasing your question or broadening the jurisdiction filter.",
         )
 
-    answer = generate_answer(
-        question=request.question,
+    answer = await generate_answer(
+        question=body.question,
         sources=sources,
-        jurisdiction=request.jurisdiction,
+        jurisdiction=body.jurisdiction,
     )
 
-    category = classify_query(request.question)
+    category = classify_query(body.question)
     elapsed_ms = int((time.time() - start) * 1000)
 
-    return QueryResponse(
-        answer=answer,
-        sources=[
-            SourceDocument(
-                title=s["source_title"],
-                body=s["regulatory_body"],
-                country=s["country"],
-                year=s["year"],
-                snippet=s["text"][:150],
-                relevance_score=s["relevance_score"],
-            )
-            for s in sources
-        ],
+    result = {
+        "answer": answer,
+        "sources": [s.model_dump() for s in _format_sources(sources)],
+        "category": category,
+        "processing_time_ms": elapsed_ms,
+        "jurisdiction_filter": body.jurisdiction,
+    }
+    await _cache_set(ck, result)
+
+    logger.info(
+        "query_completed",
+        question=body.question[:80],
+        jurisdiction=body.jurisdiction,
         category=category,
+        sources_count=len(sources),
         processing_time_ms=elapsed_ms,
-        jurisdiction_filter=request.jurisdiction,
     )
+
+    return QueryResponse(**result)
 
 
 @app.post("/api/query/stream")
-async def query_stream(request: QueryRequest):
+@limiter.limit(settings.rate_limit_query)
+async def query_stream(body: QueryRequest, request: Request):
     """Stream a regulatory compliance answer using Server-Sent Events."""
+    _validate_jurisdiction(body.jurisdiction)
+
     if ingestion_status["running"]:
         raise HTTPException(
             status_code=503,
             detail="System is initializing. Please wait a moment and try again.",
         )
 
-    sources = retrieve(
-        question=request.question,
-        jurisdiction=request.jurisdiction,
-        top_k=request.top_k,
+    sources = await aretrieve(
+        question=body.question,
+        jurisdiction=body.jurisdiction,
+        top_k=body.top_k,
     )
 
     if not sources:
@@ -191,36 +282,36 @@ async def query_stream(request: QueryRequest):
             detail="No relevant regulatory documents found.",
         )
 
-    category = classify_query(request.question)
+    category = classify_query(body.question)
     start = time.time()
 
     async def event_generator():
-        import json
-
-        # Send sources first
-        sources_data = [
-            {
-                "title": s["source_title"],
-                "body": s["regulatory_body"],
-                "country": s["country"],
-                "year": s["year"],
-                "snippet": s["text"][:150],
-                "relevance_score": s["relevance_score"],
-            }
-            for s in sources
-        ]
+        sources_data = [s.model_dump() for s in _format_sources(sources)]
         yield f"data: {json.dumps({'type': 'sources', 'sources': sources_data, 'category': category})}\n\n"
 
-        # Stream answer tokens
-        async for token in generate_answer_stream(
-            question=request.question,
-            sources=sources,
-            jurisdiction=request.jurisdiction,
-        ):
-            yield f"data: {json.dumps({'type': 'token', 'token': token})}\n\n"
+        try:
+            async for token in generate_answer_stream(
+                question=body.question,
+                sources=sources,
+                jurisdiction=body.jurisdiction,
+            ):
+                yield f"data: {json.dumps({'type': 'token', 'token': token})}\n\n"
+        except Exception as e:
+            logger.error("stream_generation_failed", error=str(e), question=body.question[:80])
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Generation failed. Please try again.'})}\n\n"
+            return
 
         elapsed_ms = int((time.time() - start) * 1000)
         yield f"data: {json.dumps({'type': 'done', 'processing_time_ms': elapsed_ms})}\n\n"
+
+        logger.info(
+            "stream_query_completed",
+            question=body.question[:80],
+            jurisdiction=body.jurisdiction,
+            category=category,
+            sources_count=len(sources),
+            processing_time_ms=elapsed_ms,
+        )
 
     return StreamingResponse(
         event_generator(),
@@ -268,10 +359,14 @@ async def list_documents():
 
 
 @app.post("/api/ingest")
-async def trigger_ingest():
-    """Trigger re-ingestion of documents."""
+@limiter.limit(settings.rate_limit_admin)
+async def trigger_ingest(request: Request, x_api_key: str | None = Header(default=None)):
+    """Trigger re-ingestion of documents (admin only)."""
+    _require_admin(x_api_key)
+
     if ingestion_status["running"]:
         return {"status": "already_running"}
 
     asyncio.create_task(_background_ingest())
+    logger.info("ingestion_triggered", source="api")
     return {"status": "started"}

@@ -1,6 +1,19 @@
 """Pydantic request/response models for the API."""
 
+from enum import Enum
+
 from pydantic import BaseModel, Field
+
+
+class Jurisdiction(str, Enum):
+    """Valid jurisdiction values for filtering."""
+
+    ALL = "all"
+    NIGERIA = "nigeria"
+    GHANA = "ghana"
+    KENYA = "kenya"
+    SOUTH_AFRICA = "south_africa"
+    INTERNATIONAL = "international"
 
 
 class QueryRequest(BaseModel):
