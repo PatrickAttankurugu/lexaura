@@ -228,11 +228,24 @@ async def query(body: QueryRequest, request: Request):
             detail="No relevant regulatory documents found. Try rephrasing your question or broadening the jurisdiction filter.",
         )
 
-    answer = await generate_answer(
-        question=body.question,
-        sources=sources,
-        jurisdiction=body.jurisdiction,
-    )
+    try:
+        answer = await generate_answer(
+            question=body.question,
+            sources=sources,
+            jurisdiction=body.jurisdiction,
+        )
+    except Exception as e:
+        error_msg = str(e)
+        if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg or "quota" in error_msg.lower():
+            raise HTTPException(
+                status_code=429,
+                detail="The AI service is temporarily rate-limited. Please wait a moment and try again.",
+            )
+        logger.error("generation_failed", error=error_msg)
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to generate an answer. Please try again shortly.",
+        )
 
     category = classify_query(body.question)
     elapsed_ms = int((time.time() - start) * 1000)
