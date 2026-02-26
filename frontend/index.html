@@ -107,6 +107,14 @@
             text-align: center;
             padding: 48px 0 36px;
         }
+        .hero-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            line-height: 1.2;
+        }
+        .hero-title span { color: var(--accent); }
         .hero-tagline {
             font-size: 15px;
             color: var(--text-secondary);
@@ -452,33 +460,6 @@
             color: var(--text-secondary);
         }
         .footer-stat { display: flex; align-items: center; gap: 6px; }
-        .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
-        .footer-flags { font-size: 16px; letter-spacing: 4px; }
-
-        .footer-badges {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            justify-content: center;
-            margin-top: 10px;
-        }
-        .tech-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 10px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            font-size: 11px;
-            color: var(--text-secondary);
-            font-weight: 500;
-            font-family: 'JetBrains Mono', monospace;
-        }
-        .tech-badge-dot {
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-        }
 
         /* Init overlay */
         .init-overlay {
@@ -549,23 +530,29 @@
 <!-- Init Overlay -->
 <div class="init-overlay" id="initOverlay">
     <div class="init-spinner"></div>
-    <div class="init-text">Initializing LEXAURA...</div>
+    <div class="init-text">Connecting to LEXAURA...</div>
+    <div class="init-subtext" style="margin-top:8px;font-size:12px;color:var(--text-secondary);opacity:0.6;">Setting up AI regulatory intelligence engine</div>
     <div class="init-bar"><div class="init-bar-fill"></div></div>
 </div>
 
 <!-- Header -->
 <header class="header">
-    <a class="logo" href="/">
-        <svg class="logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity="0.12"/>
-            <path d="M18 6L18 14M18 14L12 10M18 14L24 10" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="18" cy="18" r="3" fill="#d4a017"/>
-            <path d="M10 22H26" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M12 26H24" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M14 30H22" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <span class="logo-text">LEXAURA</span>
-    </a>
+    <div style="display:flex;align-items:center;gap:16px;">
+        <a class="logo" href="/">
+            <svg class="logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity="0.12"/>
+                <path d="M18 6L18 14M18 14L12 10M18 14L24 10" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="3" fill="#d4a017"/>
+                <path d="M10 22H26" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M12 26H24" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M14 30H22" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span class="logo-text">LEXAURA</span>
+        </a>
+        <span class="connection-status" id="connectionStatus" title="Connecting...">
+            <span class="conn-dot" id="connDot" style="width:7px;height:7px;border-radius:50%;background:var(--warning);display:inline-block;"></span>
+        </span>
+    </div>
     <div class="jurisdiction-pills" id="jurisdictionPills">
         <button class="pill active" data-j="all">All</button>
         <button class="pill" data-j="nigeria">NG</button>
@@ -579,10 +566,11 @@
 <!-- Main Content -->
 <main class="main">
     <section class="hero">
-        <div class="hero-tagline">African Regulatory Intelligence, <span>Powered by AI</span></div>
+        <h1 class="hero-title">Ask anything about <span>African financial regulations</span></h1>
+        <div class="hero-tagline">Instant, AI-powered answers with citations from CBN, Bank of Ghana, FATF &amp; more</div>
         <div class="search-wrap">
             <input class="search-input" id="searchInput" type="text"
-                   placeholder="Ask a compliance question..." maxlength="500"
+                   placeholder="e.g. What are CBN's KYC requirements for corporate accounts?" maxlength="500"
                    autocomplete="off" aria-label="Compliance question search"
                    role="searchbox">
             <button class="search-btn" id="searchBtn" title="Search">
@@ -657,15 +645,7 @@
 <!-- Footer -->
 <footer class="footer">
     <div class="footer-content">
-        <span class="footer-flags">&#x1F1F3;&#x1F1EC; &#x1F1EC;&#x1F1ED; &#x1F1F0;&#x1F1EA; &#x1F1FF;&#x1F1E6;</span>
-        <span class="footer-stat"><span class="footer-dot"></span><span id="footerDocs">0</span> documents indexed</span>
-        <span class="footer-stat">Vector DB: Qdrant</span>
-    </div>
-    <div class="footer-badges">
-        <span class="tech-badge"><span class="tech-badge-dot" style="background:#4285F4"></span>Gemini 2.5 Flash</span>
-        <span class="tech-badge"><span class="tech-badge-dot" style="background:#DC382C"></span>Qdrant</span>
-        <span class="tech-badge"><span class="tech-badge-dot" style="background:#6366f1"></span>FastMCP</span>
-        <span class="tech-badge"><span class="tech-badge-dot" style="background:#009688"></span>FastAPI</span>
+        <span class="footer-stat" style="color:var(--text-secondary);font-size:12px;">Covering regulations across Nigeria, Ghana, Kenya, South Africa &amp; FATF</span>
     </div>
 </footer>
 
@@ -695,12 +675,13 @@
     const sourcesList = document.getElementById('sourcesList');
     const historySection = document.getElementById('historySection');
     const historyList = document.getElementById('historyList');
-    const footerDocs = document.getElementById('footerDocs');
     const initOverlay = document.getElementById('initOverlay');
     const examples = document.getElementById('examples');
     const pills = document.querySelectorAll('.pill');
     const copyBtn = document.getElementById('copyBtn');
     const streamingIndicator = document.getElementById('streamingIndicator');
+    const connDot = document.getElementById('connDot');
+    const connectionStatus = document.getElementById('connectionStatus');
 
     // Markdown parser — handles headings, bold, italic, code, lists, hr
     function renderMarkdown(text) {
@@ -947,7 +928,7 @@
             streamingIndicator.style.display = 'none';
             var msg = err.message || '';
             if (!backendConnected || msg === 'Failed to fetch' || msg.includes('NetworkError')) {
-                errorMsg.textContent = 'Backend server is not connected yet. The backend will be deployed to AWS shortly.';
+                errorMsg.textContent = 'Unable to reach the server. Please check your connection and try again.';
             } else if (msg.includes('rate-limit') || msg.includes('429')) {
                 errorMsg.textContent = 'The AI service is temporarily rate-limited. Please wait a moment and try again.';
             } else {
@@ -996,13 +977,17 @@
         try {
             var res = await fetch(API_BASE + '/health');
             var data = await res.json();
-            footerDocs.textContent = data.documents_indexed || 0;
             if (data.status === 'ok') {
                 backendConnected = true;
                 initOverlay.classList.add('hidden');
+                connDot.style.background = 'var(--success)';
+                connectionStatus.title = 'Connected — ' + (data.documents_indexed || 0) + ' documents indexed';
                 return true;
             }
-        } catch {}
+        } catch {
+            connDot.style.background = 'var(--error)';
+            connectionStatus.title = 'Not connected to backend';
+        }
         return false;
     }
 
