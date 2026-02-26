@@ -945,7 +945,14 @@
         } catch (err) {
             loadingSection.classList.remove('visible');
             streamingIndicator.style.display = 'none';
-            errorMsg.textContent = err.message || "We couldn't process your question. Please try rephrasing or check your connection.";
+            var msg = err.message || '';
+            if (!backendConnected || msg === 'Failed to fetch' || msg.includes('NetworkError')) {
+                errorMsg.textContent = 'Backend server is not connected yet. The backend will be deployed to AWS shortly.';
+            } else if (msg.includes('rate-limit') || msg.includes('429')) {
+                errorMsg.textContent = 'The AI service is temporarily rate-limited. Please wait a moment and try again.';
+            } else {
+                errorMsg.textContent = msg || "We couldn't process your question. Please try rephrasing or check your connection.";
+            }
             errorMsg.classList.add('visible');
         } finally {
             isQuerying = false;
@@ -983,12 +990,15 @@
     }
 
     // Health polling
+    var backendConnected = false;
+
     async function checkHealth() {
         try {
             var res = await fetch(API_BASE + '/health');
             var data = await res.json();
             footerDocs.textContent = data.documents_indexed || 0;
             if (data.status === 'ok') {
+                backendConnected = true;
                 initOverlay.classList.add('hidden');
                 return true;
             }
@@ -997,16 +1007,17 @@
     }
 
     var healthAttempts = 0;
-    var maxHealthAttempts = 40; // 40 * 3s = 2 minutes max wait
+    var maxHealthAttempts = 5; // 5 * 3s = 15s max wait, then show UI
 
     async function pollHealth() {
         healthAttempts++;
         var ready = await checkHealth();
         if (!ready) {
             if (healthAttempts >= maxHealthAttempts) {
-                // Timeout — hide overlay and let user try anyway
+                // Show UI anyway — user can still browse, queries will fail gracefully
                 initOverlay.classList.add('hidden');
-                document.querySelector('.init-text').textContent = 'Connection timeout — retrying in background';
+                // Keep retrying in background silently
+                setInterval(checkHealth, 15000);
             } else {
                 setTimeout(pollHealth, 3000);
             }
