@@ -1,6 +1,6 @@
 """Text splitting strategies for regulatory documents."""
 
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from backend.config import settings
 from backend.utils.logger import get_logger

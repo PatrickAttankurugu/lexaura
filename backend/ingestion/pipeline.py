@@ -54,7 +54,7 @@ async def run_ingestion(force: bool = False) -> dict:
 
     # Try loading live regulatory documents
     for doc in REGULATORY_DOCS:
-        text = await load_document(doc["url"], doc["title"])
+        text = await load_document(doc["url"], doc["title"], doc.get("doc_type", "pdf"))
         if text:
             metadata = {
                 "source_title": doc["title"],
