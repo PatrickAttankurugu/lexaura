@@ -653,7 +653,8 @@
 (function() {
     // API base URL — empty string means same-origin (local dev),
     // set to full backend URL for split deployment (e.g. Vercel frontend + AWS backend)
-    const API_BASE = window.LEXAURA_API_BASE || 'https://api-lexaura.patrickaiafrica.com';
+    // Same-origin: Vercel rewrites /api/* and /health to the backend
+    const API_BASE = window.LEXAURA_API_BASE || '';
 
     // State
     let currentJurisdiction = 'all';
