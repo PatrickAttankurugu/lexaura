@@ -68,3 +68,36 @@ REGULATORY CONTEXT:
 {context}
 
 Provide a comprehensive, cited answer following the format in your instructions. If the context doesn't fully answer the question, clearly indicate what information is missing and from which regulatory bodies the answer would typically come."""
+
+COMPARISON_PROMPT_TEMPLATE = """You are comparing regulatory requirements across multiple African jurisdictions. Analyze the regulatory context below and provide a structured comparison.
+
+TOPIC: {topic}
+
+JURISDICTIONS BEING COMPARED: {jurisdictions}
+
+REGULATORY CONTEXT BY JURISDICTION:
+{context}
+
+Provide your comparison in this EXACT format:
+
+**Overview**
+[2-3 sentence summary of how these jurisdictions compare on this topic]
+
+**Comparison by Jurisdiction**
+
+For EACH jurisdiction, provide:
+- **[Jurisdiction Name]**
+  - Key requirements (bullet points with specific regulation citations)
+  - Thresholds and limits (with currency amounts where applicable)
+  - Notable differences from other jurisdictions
+
+**Key Differences**
+[Bullet points highlighting the most significant differences between jurisdictions]
+
+**Harmonization with FATF**
+[How well each jurisdiction aligns with FATF standards on this topic]
+
+**Practical Recommendation**
+[For a financial institution operating across these jurisdictions, what is the recommended approach — usually adopt the strictest standard]
+
+IMPORTANT: Be specific with regulation names, sections, years, and monetary thresholds. If information is missing for a jurisdiction, say so explicitly."""

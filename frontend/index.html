@@ -16,15 +16,22 @@
             --bg-primary: #0a0e1a;
             --bg-secondary: #111827;
             --bg-card: #1a2035;
+            --bg-card-hover: #1e2540;
             --accent: #d4a017;
             --accent-dim: rgba(212, 160, 23, 0.15);
             --accent-blue: #2563eb;
+            --accent-blue-dim: rgba(37, 99, 235, 0.12);
             --text-primary: #f9fafb;
             --text-secondary: #9ca3af;
             --border: #1f2937;
             --success: #10b981;
+            --success-dim: rgba(16, 185, 129, 0.12);
             --error: #ef4444;
+            --error-dim: rgba(239, 68, 68, 0.1);
             --warning: #f59e0b;
+            --warning-dim: rgba(245, 158, 11, 0.12);
+            --critical: #dc2626;
+            --critical-dim: rgba(220, 38, 38, 0.12);
         }
 
         html { scroll-behavior: smooth; }
@@ -51,24 +58,32 @@
             gap: 12px;
         }
 
-        .logo {
+        .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .logo-icon { width: 36px; height: 36px; }
+        .logo-text { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+
+        .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+        .mode-toggle {
             display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
+            background: var(--bg-primary);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            overflow: hidden;
         }
-
-        .logo-icon {
-            width: 36px;
-            height: 36px;
+        .mode-btn {
+            padding: 6px 14px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s;
         }
-
-        .logo-text {
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--accent);
-            letter-spacing: 2px;
-        }
+        .mode-btn.active { background: var(--accent-dim); color: var(--accent); }
+        .mode-btn:hover:not(.active) { color: var(--text-primary); }
 
         .jurisdiction-pills {
             display: flex;
@@ -93,42 +108,20 @@
             font-family: 'Inter', sans-serif;
         }
         .pill:hover { border-color: var(--accent); color: var(--text-primary); }
-        .pill.active {
-            background: var(--accent-dim);
-            border-color: var(--accent);
-            color: var(--accent);
-        }
+        .pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
         /* Main */
-        .main { flex: 1; max-width: 860px; width: 100%; margin: 0 auto; padding: 24px 20px; }
+        .main { flex: 1; max-width: 900px; width: 100%; margin: 0 auto; padding: 24px 20px; }
 
         /* Hero */
-        .hero {
-            text-align: center;
-            padding: 48px 0 36px;
-        }
-        .hero-title {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin-bottom: 8px;
-            line-height: 1.2;
-        }
+        .hero { text-align: center; padding: 48px 0 36px; }
+        .hero-title { font-size: 28px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; line-height: 1.2; }
         .hero-title span { color: var(--accent); }
-        .hero-tagline {
-            font-size: 15px;
-            color: var(--text-secondary);
-            letter-spacing: 0.5px;
-            margin-bottom: 32px;
-        }
+        .hero-tagline { font-size: 15px; color: var(--text-secondary); letter-spacing: 0.5px; margin-bottom: 32px; }
         .hero-tagline span { color: var(--accent); font-weight: 600; }
 
         /* Search */
-        .search-wrap {
-            position: relative;
-            max-width: 720px;
-            margin: 0 auto;
-        }
+        .search-wrap { position: relative; max-width: 720px; margin: 0 auto; }
         .search-input {
             width: 100%;
             padding: 16px 56px 16px 20px;
@@ -141,378 +134,247 @@
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
-        .search-input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px var(--accent-dim);
-        }
+        .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
         .search-input::placeholder { color: var(--text-secondary); }
         .search-btn {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 40px;
-            height: 40px;
-            border-radius: 8px;
-            border: none;
-            background: var(--accent);
-            color: var(--bg-primary);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: background 0.2s;
-            font-size: 18px;
+            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+            width: 40px; height: 40px; border-radius: 8px; border: none;
+            background: var(--accent); color: var(--bg-primary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s; font-size: 18px;
         }
         .search-btn:hover { background: #e6b422; }
         .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        .search-hint {
-            text-align: center;
-            margin-top: 8px;
-            font-size: 11px;
-            color: var(--text-secondary);
-            opacity: 0.6;
-        }
+        .search-hint { text-align: center; margin-top: 8px; font-size: 11px; color: var(--text-secondary); opacity: 0.6; }
         .search-hint kbd {
-            display: inline-block;
-            padding: 1px 5px;
-            font-size: 10px;
-            font-family: 'JetBrains Mono', monospace;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 3px;
+            display: inline-block; padding: 1px 5px; font-size: 10px;
+            font-family: 'JetBrains Mono', monospace; background: var(--bg-secondary);
+            border: 1px solid var(--border); border-radius: 3px;
         }
+
+        /* Compare search - second input for comparison mode */
+        .compare-inputs { display: none; max-width: 720px; margin: 12px auto 0; }
+        .compare-inputs.visible { display: block; }
+        .compare-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .compare-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+        .compare-pill {
+            padding: 5px 12px; border-radius: 16px; border: 1px solid var(--border);
+            background: transparent; color: var(--text-secondary); font-size: 12px;
+            cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.2s;
+        }
+        .compare-pill.selected { background: var(--accent-blue-dim); border-color: var(--accent-blue); color: var(--accent-blue); }
+        .compare-pill:hover:not(.selected) { border-color: var(--text-secondary); color: var(--text-primary); }
 
         /* Examples */
-        .examples {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            justify-content: center;
-            margin-top: 20px;
-            max-width: 720px;
-            margin-left: auto;
-            margin-right: auto;
-        }
+        .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; max-width: 720px; margin-left: auto; margin-right: auto; }
         .example-btn {
-            padding: 6px 14px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--bg-secondary);
-            color: var(--text-secondary);
-            font-size: 12px;
-            cursor: pointer;
-            transition: all 0.2s;
-            font-family: 'Inter', sans-serif;
+            padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-secondary); color: var(--text-secondary); font-size: 12px;
+            cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
         }
-        .example-btn:hover {
-            border-color: var(--accent-blue);
-            color: var(--text-primary);
-            background: rgba(37, 99, 235, 0.1);
-        }
+        .example-btn:hover { border-color: var(--accent-blue); color: var(--text-primary); background: var(--accent-blue-dim); }
 
         /* Answer */
-        .answer-section {
-            margin-top: 32px;
-            display: none;
-        }
+        .answer-section { margin-top: 32px; display: none; }
         .answer-section.visible { display: block; }
 
-        .answer-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-        }
-        .answer-meta {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
+        .answer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+        .answer-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .badge {
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+            padding: 4px 10px; border-radius: 6px; font-size: 11px;
+            font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
         }
-        .badge-category {
-            background: var(--accent-dim);
-            color: var(--accent);
+        .badge-category { background: var(--accent-dim); color: var(--accent); }
+        .badge-time { background: var(--accent-blue-dim); color: var(--accent-blue); }
+        .badge-jurisdiction { background: var(--success-dim); color: var(--success); }
+        .badge-risk-low { background: var(--success-dim); color: var(--success); }
+        .badge-risk-medium { background: var(--warning-dim); color: var(--warning); }
+        .badge-risk-high { background: var(--error-dim); color: var(--error); }
+        .badge-risk-critical { background: var(--critical-dim); color: var(--critical); }
+
+        /* Confidence meter */
+        .confidence-meter {
+            display: flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; background: var(--bg-secondary);
+            border: 1px solid var(--border); margin-bottom: 12px;
         }
-        .badge-time {
-            background: rgba(37, 99, 235, 0.12);
-            color: var(--accent-blue);
-        }
-        .badge-jurisdiction {
-            background: rgba(16, 185, 129, 0.12);
-            color: var(--success);
-        }
+        .confidence-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+        .confidence-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 80px; }
+        .confidence-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+        .confidence-fill.high { background: var(--success); }
+        .confidence-fill.medium { background: var(--warning); }
+        .confidence-fill.low { background: var(--error); }
+        .confidence-value { font-size: 12px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
 
         /* Streaming indicator */
-        .streaming-indicator {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            color: var(--accent);
-            font-weight: 500;
-        }
-        .streaming-indicator .pulse-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--accent);
-            animation: pulse 1.2s ease-in-out infinite;
-        }
+        .streaming-indicator { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent); font-weight: 500; }
+        .streaming-indicator .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
         @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
 
         .answer-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 24px;
-            line-height: 1.7;
-            position: relative;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 12px; padding: 24px; line-height: 1.7; position: relative;
         }
         .answer-card h1, .answer-card h2, .answer-card h3 { margin: 0; }
         .answer-card p { margin: 8px 0; }
         .answer-card strong { color: var(--accent); }
         .answer-card ul, .answer-card ol { margin: 8px 0 8px 20px; }
         .answer-card li { margin: 4px 0; }
-        .answer-card code {
-            font-family: 'JetBrains Mono', monospace;
-            background: rgba(255,255,255,0.06);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 13px;
-        }
+        .answer-card code { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
 
-        /* Copy button */
-        .copy-btn {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-            background: var(--bg-secondary);
-            color: var(--text-secondary);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s;
-            z-index: 2;
+        /* Action buttons */
+        .answer-actions {
+            position: absolute; top: 12px; right: 12px;
+            display: flex; gap: 6px; z-index: 2;
         }
-        .copy-btn:hover {
-            border-color: var(--accent);
-            color: var(--accent);
+        .action-btn {
+            width: 32px; height: 32px; border-radius: 6px;
+            border: 1px solid var(--border); background: var(--bg-secondary);
+            color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s;
         }
-        .copy-btn.copied {
-            border-color: var(--success);
-            color: var(--success);
-        }
+        .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+        .action-btn.active { border-color: var(--success); color: var(--success); }
 
-        /* Loading shimmer — improved skeleton */
-        .shimmer-skeleton {
-            padding: 24px;
-        }
-        .shimmer {
-            background: linear-gradient(90deg, var(--bg-card) 25%, #243050 50%, var(--bg-card) 75%);
-            background-size: 200% 100%;
-            animation: shimmer 1.5s infinite;
-            border-radius: 6px;
-            margin: 10px 0;
-        }
+        /* Loading shimmer */
+        .shimmer-skeleton { padding: 24px; }
+        .shimmer { background: linear-gradient(90deg, var(--bg-card) 25%, #243050 50%, var(--bg-card) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; margin: 10px 0; }
         .shimmer-title { height: 20px; width: 45%; margin-bottom: 20px; }
         .shimmer-line { height: 14px; }
-        .shimmer.w95 { width: 95%; }
-        .shimmer.w80 { width: 80%; }
-        .shimmer.w60 { width: 60%; }
-        .shimmer.w90 { width: 90%; }
-        .shimmer.w70 { width: 70%; }
+        .shimmer.w95 { width: 95%; } .shimmer.w80 { width: 80%; } .shimmer.w60 { width: 60%; } .shimmer.w90 { width: 90%; } .shimmer.w70 { width: 70%; }
         .shimmer-divider { height: 1px; width: 100%; background: var(--border); margin: 16px 0; }
         .shimmer-source { height: 12px; width: 50%; margin-top: 8px; }
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
         /* Sources */
-        .sources-panel {
-            margin-top: 16px;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            overflow: hidden;
-        }
+        .sources-panel { margin-top: 16px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
         .sources-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 16px;
-            background: var(--bg-secondary);
-            cursor: pointer;
-            user-select: none;
-            transition: background 0.2s;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; background: var(--bg-secondary); cursor: pointer;
+            user-select: none; transition: background 0.2s;
         }
         .sources-header:hover { background: var(--bg-card); }
         .sources-header span { font-size: 14px; font-weight: 600; }
-        .sources-chevron {
-            transition: transform 0.3s;
-            font-size: 12px;
-            color: var(--text-secondary);
-        }
+        .sources-chevron { transition: transform 0.3s; font-size: 12px; color: var(--text-secondary); }
         .sources-panel.open .sources-chevron { transform: rotate(180deg); }
-        .sources-list {
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.4s ease;
-        }
+        .sources-list { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
         .sources-panel.open .sources-list { max-height: 600px; }
-        .source-item {
-            padding: 12px 16px;
-            border-top: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 12px;
-        }
+        .source-item { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .source-info { flex: 1; }
         .source-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-        .source-meta {
-            font-size: 11px;
-            color: var(--text-secondary);
-            margin-top: 3px;
-            font-family: 'JetBrains Mono', monospace;
+        .source-meta { font-size: 11px; color: var(--text-secondary); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+        .source-snippet { font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.5; opacity: 0.8; }
+        .source-score { font-size: 12px; font-weight: 600; color: var(--success); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+        .source-stale { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--warning); margin-top: 4px; font-weight: 500; }
+
+        /* Follow-up questions */
+        .follow-ups { margin-top: 16px; display: none; }
+        .follow-ups.visible { display: block; }
+        .follow-ups-title { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        .follow-up-btn {
+            display: block; width: 100%; padding: 10px 16px; margin-bottom: 6px;
+            border-radius: 8px; border: 1px solid var(--border); background: var(--bg-secondary);
+            color: var(--text-secondary); font-size: 13px; cursor: pointer;
+            text-align: left; transition: all 0.2s; font-family: 'Inter', sans-serif;
         }
-        .source-snippet {
-            font-size: 12px;
-            color: var(--text-secondary);
-            margin-top: 6px;
-            line-height: 1.5;
-            opacity: 0.8;
-        }
-        .source-score {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--success);
-            font-family: 'JetBrains Mono', monospace;
-            white-space: nowrap;
-        }
-        .source-stale {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-size: 10px;
-            color: var(--warning);
-            margin-top: 4px;
-            font-weight: 500;
-        }
+        .follow-up-btn:hover { border-color: var(--accent); color: var(--text-primary); background: var(--bg-card-hover); }
+        .follow-up-btn::before { content: '\2192  '; color: var(--accent); }
 
         /* History */
-        .history {
-            margin-top: 24px;
-            display: none;
-        }
+        .history { margin-top: 24px; display: none; }
         .history.visible { display: block; }
-        .history-title {
-            font-size: 12px;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 8px;
-        }
+        .history-title { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
         .history-list { display: flex; flex-direction: column; gap: 4px; }
         .history-item {
-            padding: 8px 12px;
-            border-radius: 6px;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            color: var(--text-secondary);
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.2s;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            padding: 8px 12px; border-radius: 6px; background: var(--bg-secondary);
+            border: 1px solid var(--border); color: var(--text-secondary); font-size: 13px;
+            cursor: pointer; transition: all 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .history-item:hover {
-            border-color: var(--accent);
-            color: var(--text-primary);
+        .history-item:hover { border-color: var(--accent); color: var(--text-primary); }
+
+        /* FATF Status Widget */
+        .fatf-widget {
+            margin-top: 24px; border: 1px solid var(--border); border-radius: 10px;
+            background: var(--bg-card); overflow: hidden; display: none;
         }
+        .fatf-widget.visible { display: block; }
+        .fatf-widget-header {
+            padding: 12px 16px; background: var(--bg-secondary);
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none;
+        }
+        .fatf-widget-header span { font-size: 13px; font-weight: 600; color: var(--accent); }
+        .fatf-widget-content { padding: 0; max-height: 0; overflow: hidden; transition: max-height 0.4s ease, padding 0.3s ease; }
+        .fatf-widget.open .fatf-widget-content { max-height: 400px; padding: 12px 16px; }
+        .fatf-country { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+        .fatf-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .fatf-dot.on-list { background: var(--warning); }
+        .fatf-dot.removed { background: var(--success); }
+        .fatf-country-name { flex: 1; }
+        .fatf-status { font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+        .fatf-status.active { color: var(--warning); }
+        .fatf-status.cleared { color: var(--success); }
+        .fatf-divider { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+        .fatf-updated { font-size: 10px; color: var(--text-secondary); opacity: 0.6; margin-top: 4px; }
 
         /* Footer */
-        .footer {
-            border-top: 1px solid var(--border);
-            background: var(--bg-secondary);
-            padding: 16px 24px;
-            text-align: center;
-        }
+        .footer { border-top: 1px solid var(--border); background: var(--bg-secondary); padding: 16px 24px; }
         .footer-content {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
-            font-size: 13px;
-            color: var(--text-secondary);
+            display: flex; align-items: center; justify-content: center;
+            gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary);
         }
         .footer-stat { display: flex; align-items: center; gap: 6px; }
+        .footer-divider { width: 1px; height: 16px; background: var(--border); }
 
         /* Init overlay */
         .init-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(10, 14, 26, 0.95);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-            transition: opacity 0.5s;
+            position: fixed; inset: 0; background: rgba(10, 14, 26, 0.95);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; z-index: 100; transition: opacity 0.5s;
         }
         .init-overlay.hidden { opacity: 0; pointer-events: none; }
-        .init-spinner {
-            width: 48px;
-            height: 48px;
-            border: 3px solid var(--border);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
+        .init-spinner { width: 48px; height: 48px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .init-text { margin-top: 16px; color: var(--text-secondary); font-size: 14px; }
-        .init-bar {
-            width: 200px;
-            height: 3px;
-            background: var(--border);
-            border-radius: 3px;
-            margin-top: 12px;
-            overflow: hidden;
-        }
-        .init-bar-fill {
-            height: 100%;
-            width: 30%;
-            background: var(--accent);
-            border-radius: 3px;
-            animation: initPulse 2s ease-in-out infinite;
-        }
+        .init-bar { width: 200px; height: 3px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+        .init-bar-fill { height: 100%; width: 30%; background: var(--accent); border-radius: 3px; animation: initPulse 2s ease-in-out infinite; }
         @keyframes initPulse { 0%,100% { width: 30%; } 50% { width: 70%; } }
 
         /* Error */
         .error-msg {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            border-radius: 10px;
-            padding: 16px 20px;
-            color: var(--error);
-            font-size: 14px;
-            margin-top: 16px;
-            display: none;
+            background: var(--error-dim); border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 10px; padding: 16px 20px; color: var(--error);
+            font-size: 14px; margin-top: 16px; display: none;
         }
         .error-msg.visible { display: block; }
+
+        /* Export modal */
+        .export-modal {
+            position: fixed; inset: 0; background: rgba(10, 14, 26, 0.8);
+            display: none; align-items: center; justify-content: center; z-index: 50;
+        }
+        .export-modal.visible { display: flex; }
+        .export-content {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 12px; padding: 24px; max-width: 600px; width: 90%;
+            max-height: 80vh; overflow-y: auto;
+        }
+        .export-content h3 { font-size: 16px; margin-bottom: 12px; color: var(--accent); }
+        .export-content pre {
+            background: var(--bg-primary); border: 1px solid var(--border);
+            border-radius: 8px; padding: 16px; font-size: 12px;
+            font-family: 'JetBrains Mono', monospace; white-space: pre-wrap;
+            color: var(--text-secondary); max-height: 400px; overflow-y: auto;
+        }
+        .export-actions { display: flex; gap: 8px; margin-top: 16px; }
+        .export-btn {
+            padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-secondary); color: var(--text-primary);
+            font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.2s;
+        }
+        .export-btn:hover { border-color: var(--accent); }
+        .export-btn.primary { background: var(--accent); color: var(--bg-primary); border-color: var(--accent); }
 
         @media (max-width: 640px) {
             .header { padding: 12px 16px; }
@@ -522,6 +384,9 @@
             .answer-card { padding: 16px; }
             .main { padding: 16px 12px; }
             .search-hint { display: none; }
+            .mode-toggle { display: none; }
+            .confidence-meter { flex-wrap: wrap; }
+            .footer-divider { display: none; }
         }
     </style>
 </head>
@@ -533,6 +398,18 @@
     <div class="init-text">Connecting to LEXAURA...</div>
     <div class="init-subtext" style="margin-top:8px;font-size:12px;color:var(--text-secondary);opacity:0.6;">Setting up AI regulatory intelligence engine</div>
     <div class="init-bar"><div class="init-bar-fill"></div></div>
+</div>
+
+<!-- Export Modal -->
+<div class="export-modal" id="exportModal">
+    <div class="export-content">
+        <h3>Export Compliance Report</h3>
+        <pre id="exportText"></pre>
+        <div class="export-actions">
+            <button class="export-btn primary" id="exportCopyBtn">Copy to Clipboard</button>
+            <button class="export-btn" id="exportCloseBtn">Close</button>
+        </div>
+    </div>
 </div>
 
 <!-- Header -->
@@ -553,13 +430,19 @@
             <span class="conn-dot" id="connDot" style="width:7px;height:7px;border-radius:50%;background:var(--warning);display:inline-block;"></span>
         </span>
     </div>
-    <div class="jurisdiction-pills" id="jurisdictionPills">
-        <button class="pill active" data-j="all">All</button>
-        <button class="pill" data-j="nigeria">NG</button>
-        <button class="pill" data-j="ghana">GH</button>
-        <button class="pill" data-j="kenya">KE</button>
-        <button class="pill" data-j="south_africa">ZA</button>
-        <button class="pill" data-j="international">FATF</button>
+    <div class="header-right">
+        <div class="mode-toggle">
+            <button class="mode-btn active" data-mode="query" id="modeQuery">Q&A</button>
+            <button class="mode-btn" data-mode="compare" id="modeCompare">Compare</button>
+        </div>
+        <div class="jurisdiction-pills" id="jurisdictionPills">
+            <button class="pill active" data-j="all">All</button>
+            <button class="pill" data-j="nigeria">NG</button>
+            <button class="pill" data-j="ghana">GH</button>
+            <button class="pill" data-j="kenya">KE</button>
+            <button class="pill" data-j="south_africa">ZA</button>
+            <button class="pill" data-j="international">FATF</button>
+        </div>
     </div>
 </header>
 
@@ -571,13 +454,25 @@
         <div class="search-wrap">
             <input class="search-input" id="searchInput" type="text"
                    placeholder="e.g. What are CBN's KYC requirements for corporate accounts?" maxlength="500"
-                   autocomplete="off" aria-label="Compliance question search"
-                   role="searchbox">
+                   autocomplete="off" aria-label="Compliance question search" role="searchbox">
             <button class="search-btn" id="searchBtn" title="Search">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
         </div>
         <div class="search-hint"><kbd>/</kbd> to focus &middot; <kbd>Enter</kbd> to submit &middot; <kbd>Esc</kbd> to clear</div>
+
+        <!-- Compare jurisdiction selector -->
+        <div class="compare-inputs" id="compareInputs">
+            <div class="compare-label">Select jurisdictions to compare (2-4):</div>
+            <div class="compare-pills" id="comparePills">
+                <button class="compare-pill" data-j="nigeria">Nigeria</button>
+                <button class="compare-pill" data-j="ghana">Ghana</button>
+                <button class="compare-pill" data-j="kenya">Kenya</button>
+                <button class="compare-pill" data-j="south_africa">South Africa</button>
+                <button class="compare-pill" data-j="international">FATF</button>
+            </div>
+        </div>
+
         <div class="examples" id="examples">
             <button class="example-btn">CBN KYC requirements for corporate accounts</button>
             <button class="example-btn">FATF greylist African countries</button>
@@ -618,10 +513,23 @@
                 <span>Analyzing regulations...</span>
             </div>
         </div>
+
+        <!-- Confidence Meter -->
+        <div class="confidence-meter" id="confidenceMeter" style="display:none">
+            <span class="confidence-label">Confidence</span>
+            <div class="confidence-bar"><div class="confidence-fill" id="confidenceFill"></div></div>
+            <span class="confidence-value" id="confidenceValue"></span>
+        </div>
+
         <div class="answer-card" id="answerCard">
-            <button class="copy-btn" id="copyBtn" title="Copy answer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-            </button>
+            <div class="answer-actions">
+                <button class="action-btn" id="copyBtn" title="Copy answer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </button>
+                <button class="action-btn" id="exportBtn" title="Export as report">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </button>
+            </div>
             <div id="answerContent"></div>
         </div>
 
@@ -633,7 +541,35 @@
             </div>
             <div class="sources-list" id="sourcesList"></div>
         </div>
+
+        <!-- Follow-up Questions -->
+        <div class="follow-ups" id="followUps">
+            <div class="follow-ups-title">Related Questions</div>
+            <div id="followUpList"></div>
+        </div>
     </section>
+
+    <!-- FATF Greylist Widget -->
+    <div class="fatf-widget" id="fatfWidget">
+        <div class="fatf-widget-header" id="fatfHeader">
+            <span>FATF Greylist Status — Africa</span>
+            <span class="sources-chevron" id="fatfChevron">&#9660;</span>
+        </div>
+        <div class="fatf-widget-content" id="fatfContent">
+            <div class="fatf-country"><span class="fatf-dot removed"></span><span class="fatf-country-name">Nigeria</span><span class="fatf-status cleared">REMOVED Oct 2025</span></div>
+            <div class="fatf-country"><span class="fatf-dot removed"></span><span class="fatf-country-name">South Africa</span><span class="fatf-status cleared">REMOVED Oct 2025</span></div>
+            <hr class="fatf-divider">
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Kenya</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Namibia</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Cameroon</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Algeria</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Angola</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Cote d'Ivoire</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">DR Congo</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">South Sudan</span><span class="fatf-status active">ON LIST</span></div>
+            <div class="fatf-updated">Updated: February 2026 FATF Plenary</div>
+        </div>
+    </div>
 
     <!-- History -->
     <section class="history" id="historySection">
@@ -645,21 +581,26 @@
 <!-- Footer -->
 <footer class="footer">
     <div class="footer-content">
-        <span class="footer-stat" style="color:var(--text-secondary);font-size:12px;">Covering regulations across Nigeria, Ghana, Kenya, South Africa &amp; FATF</span>
+        <span class="footer-stat" id="footerDocs">Documents: --</span>
+        <span class="footer-divider"></span>
+        <span class="footer-stat" id="footerModel">Model: --</span>
+        <span class="footer-divider"></span>
+        <span class="footer-stat" style="color:var(--text-secondary);font-size:12px;">Covering Nigeria, Ghana, Kenya, South Africa &amp; FATF</span>
     </div>
 </footer>
 
 <script>
 (function() {
-    // API base URL — empty string means same-origin (local dev),
-    // set to full backend URL for split deployment (e.g. Vercel frontend + AWS backend)
-    // Same-origin: Vercel rewrites /api/* and /health to the backend
     const API_BASE = window.LEXAURA_API_BASE || '';
 
     // State
     let currentJurisdiction = 'all';
+    let currentMode = 'query'; // 'query' or 'compare'
+    let selectedCompareJurisdictions = [];
     let isQuerying = false;
     let rawAnswer = '';
+    let lastQuestion = '';
+    let lastSources = [];
 
     // DOM refs
     const searchInput = document.getElementById('searchInput');
@@ -680,24 +621,32 @@
     const examples = document.getElementById('examples');
     const pills = document.querySelectorAll('.pill');
     const copyBtn = document.getElementById('copyBtn');
+    const exportBtn = document.getElementById('exportBtn');
     const streamingIndicator = document.getElementById('streamingIndicator');
     const connDot = document.getElementById('connDot');
     const connectionStatus = document.getElementById('connectionStatus');
+    const confidenceMeter = document.getElementById('confidenceMeter');
+    const confidenceFill = document.getElementById('confidenceFill');
+    const confidenceValue = document.getElementById('confidenceValue');
+    const followUps = document.getElementById('followUps');
+    const followUpList = document.getElementById('followUpList');
+    const fatfWidget = document.getElementById('fatfWidget');
+    const fatfHeader = document.getElementById('fatfHeader');
+    const exportModal = document.getElementById('exportModal');
+    const exportText = document.getElementById('exportText');
+    const compareInputs = document.getElementById('compareInputs');
+    const comparePills = document.querySelectorAll('.compare-pill');
+    const modeQuery = document.getElementById('modeQuery');
+    const modeCompare = document.getElementById('modeCompare');
 
-    // Markdown parser — handles headings, bold, italic, code, lists, hr
+    // Markdown parser
     function renderMarkdown(text) {
-        // Escape HTML entities first
-        let html = text
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-        // Split into blocks by double newline for proper paragraph handling
+        let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         var blocks = html.split(/\n\n+/);
         var out = [];
         for (var b = 0; b < blocks.length; b++) {
             var block = blocks[b].trim();
             if (!block) continue;
-
-            // Heading
             if (/^#{1,3} /.test(block)) {
                 block = block
                     .replace(/^### (.+)$/gm, '<h3 style="margin:16px 0 8px;font-size:15px;">$1</h3>')
@@ -706,14 +655,10 @@
                 out.push(block);
                 continue;
             }
-
-            // Horizontal rule
             if (/^---$/.test(block)) {
                 out.push('<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">');
                 continue;
             }
-
-            // List block (unordered or ordered)
             if (/^[-*] |\d+\. /.test(block)) {
                 var items = block.split('\n');
                 var listItems = '';
@@ -725,8 +670,6 @@
                 out.push('<ul>' + listItems + '</ul>');
                 continue;
             }
-
-            // Regular paragraph
             var lines = block.split('\n');
             var paraHtml = '';
             for (var pl = 0; pl < lines.length; pl++) {
@@ -745,22 +688,46 @@
             .replace(/`(.+?)`/g, '<code>$1</code>');
     }
 
+    // Mode toggle
+    modeQuery.addEventListener('click', () => {
+        currentMode = 'query';
+        modeQuery.classList.add('active');
+        modeCompare.classList.remove('active');
+        compareInputs.classList.remove('visible');
+        document.getElementById('jurisdictionPills').style.display = 'flex';
+        searchInput.placeholder = "e.g. What are CBN's KYC requirements for corporate accounts?";
+    });
+
+    modeCompare.addEventListener('click', () => {
+        currentMode = 'compare';
+        modeCompare.classList.add('active');
+        modeQuery.classList.remove('active');
+        compareInputs.classList.add('visible');
+        document.getElementById('jurisdictionPills').style.display = 'none';
+        searchInput.placeholder = "e.g. KYC requirements, STR filing thresholds, PEP regulations...";
+    });
+
+    // Compare jurisdiction selection
+    comparePills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            var j = pill.dataset.j;
+            if (pill.classList.contains('selected')) {
+                pill.classList.remove('selected');
+                selectedCompareJurisdictions = selectedCompareJurisdictions.filter(x => x !== j);
+            } else if (selectedCompareJurisdictions.length < 4) {
+                pill.classList.add('selected');
+                selectedCompareJurisdictions.push(j);
+            }
+        });
+    });
+
     // Keyboard shortcuts
     document.addEventListener('keydown', function(e) {
-        // "/" to focus search (when not already typing in input)
-        if (e.key === '/' && document.activeElement !== searchInput) {
-            e.preventDefault();
-            searchInput.focus();
-        }
-        // Ctrl+K to focus search
-        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-            e.preventDefault();
-            searchInput.focus();
-        }
-        // Escape to clear and refocus
+        if (e.key === '/' && document.activeElement !== searchInput) { e.preventDefault(); searchInput.focus(); }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchInput.focus(); }
         if (e.key === 'Escape') {
-            searchInput.value = '';
-            searchInput.focus();
+            if (exportModal.classList.contains('visible')) { exportModal.classList.remove('visible'); }
+            else { searchInput.value = ''; searchInput.focus(); }
         }
     });
 
@@ -784,30 +751,74 @@
         "What are the transaction monitoring requirements for mobile money operators in Africa?"
     ];
     examples.querySelectorAll('.example-btn').forEach((btn, i) => {
-        btn.addEventListener('click', () => {
-            searchInput.value = exampleQuestions[i];
-            submitQuery();
-        });
+        btn.addEventListener('click', () => { searchInput.value = exampleQuestions[i]; submitQuery(); });
     });
 
     // Sources toggle
-    sourcesHeader.addEventListener('click', () => {
-        sourcesPanel.classList.toggle('open');
-    });
+    sourcesHeader.addEventListener('click', () => { sourcesPanel.classList.toggle('open'); });
+
+    // FATF widget toggle
+    fatfHeader.addEventListener('click', () => { fatfWidget.classList.toggle('open'); });
 
     // Copy button
     copyBtn.addEventListener('click', () => {
         if (!rawAnswer) return;
         navigator.clipboard.writeText(rawAnswer).then(() => {
-            copyBtn.classList.add('copied');
-            setTimeout(() => copyBtn.classList.remove('copied'), 1500);
+            copyBtn.classList.add('active');
+            setTimeout(() => copyBtn.classList.remove('active'), 1500);
         });
     });
 
-    // Search handlers
-    searchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !isQuerying) submitQuery();
+    // Export button
+    exportBtn.addEventListener('click', () => {
+        if (!rawAnswer) return;
+        var report = generateReport();
+        exportText.textContent = report;
+        exportModal.classList.add('visible');
     });
+
+    document.getElementById('exportCopyBtn').addEventListener('click', () => {
+        navigator.clipboard.writeText(exportText.textContent).then(() => {
+            document.getElementById('exportCopyBtn').textContent = 'Copied!';
+            setTimeout(() => { document.getElementById('exportCopyBtn').textContent = 'Copy to Clipboard'; }, 1500);
+        });
+    });
+
+    document.getElementById('exportCloseBtn').addEventListener('click', () => { exportModal.classList.remove('visible'); });
+
+    exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.remove('visible'); });
+
+    function generateReport() {
+        var date = new Date().toISOString().split('T')[0];
+        var report = '='.repeat(60) + '\n';
+        report += 'LEXAURA COMPLIANCE INTELLIGENCE REPORT\n';
+        report += '='.repeat(60) + '\n\n';
+        report += 'Generated: ' + date + '\n';
+        report += 'Query: ' + lastQuestion + '\n';
+        report += 'Jurisdiction: ' + currentJurisdiction + '\n\n';
+        report += '-'.repeat(60) + '\n';
+        report += 'ANALYSIS\n';
+        report += '-'.repeat(60) + '\n\n';
+        report += rawAnswer + '\n\n';
+        report += '-'.repeat(60) + '\n';
+        report += 'SOURCES\n';
+        report += '-'.repeat(60) + '\n\n';
+        lastSources.forEach(function(s, i) {
+            report += (i + 1) + '. ' + s.title + '\n';
+            report += '   Regulatory Body: ' + s.body + '\n';
+            report += '   Country: ' + s.country + ' | Year: ' + s.year + '\n';
+            report += '   Relevance: ' + s.relevance_score.toFixed(2) + '\n\n';
+        });
+        report += '-'.repeat(60) + '\n';
+        report += 'DISCLAIMER: This report is generated by LEXAURA AI for informational\n';
+        report += 'purposes only. Always verify with the latest official regulatory\n';
+        report += 'publications before making compliance decisions.\n';
+        report += '-'.repeat(60) + '\n';
+        return report;
+    }
+
+    // Search handlers
+    searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !isQuerying) submitQuery(); });
     searchBtn.addEventListener('click', () => { if (!isQuerying) submitQuery(); });
 
     // History
@@ -836,14 +847,52 @@
         loadHistory();
     }
 
+    // Confidence display
+    function showConfidence(confidence) {
+        if (!confidence) return;
+        confidenceMeter.style.display = 'flex';
+        var pct = Math.round(confidence.overall * 100);
+        confidenceFill.style.width = pct + '%';
+        confidenceFill.className = 'confidence-fill ' + confidence.level;
+        confidenceValue.textContent = pct + '%';
+        confidenceValue.style.color =
+            confidence.level === 'high' ? 'var(--success)' :
+            confidence.level === 'medium' ? 'var(--warning)' : 'var(--error)';
+    }
+
+    // Follow-up questions
+    function showFollowUps(questions) {
+        if (!questions || questions.length === 0) { followUps.classList.remove('visible'); return; }
+        followUps.classList.add('visible');
+        followUpList.innerHTML = '';
+        questions.forEach(function(q) {
+            var btn = document.createElement('button');
+            btn.className = 'follow-up-btn';
+            btn.textContent = q;
+            btn.addEventListener('click', function() {
+                searchInput.value = q;
+                submitQuery();
+            });
+            followUpList.appendChild(btn);
+        });
+    }
+
     // Main query
     async function submitQuery() {
         const question = searchInput.value.trim();
         if (!question || isQuerying) return;
 
+        // If in compare mode, submit comparison
+        if (currentMode === 'compare') {
+            await submitComparison(question);
+            return;
+        }
+
         isQuerying = true;
         searchBtn.disabled = true;
         rawAnswer = '';
+        lastQuestion = question;
+        lastSources = [];
         errorMsg.classList.remove('visible');
         answerSection.classList.remove('visible');
         loadingSection.classList.add('visible');
@@ -852,6 +901,9 @@
         sourcesPanel.classList.remove('open');
         answerMeta.innerHTML = '';
         streamingIndicator.style.display = 'none';
+        confidenceMeter.style.display = 'none';
+        followUps.classList.remove('visible');
+        fatfWidget.classList.remove('visible');
 
         saveToHistory(question);
 
@@ -859,11 +911,7 @@
             const res = await fetch(API_BASE + '/api/query/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    question: question,
-                    jurisdiction: currentJurisdiction,
-                    top_k: 5
-                })
+                body: JSON.stringify({ question: question, jurisdiction: currentJurisdiction, top_k: 5 })
             });
 
             if (!res.ok) {
@@ -897,9 +945,16 @@
                         const data = JSON.parse(jsonStr);
 
                         if (data.type === 'sources') {
+                            lastSources = data.sources;
                             renderSources(data.sources);
                             if (data.category) {
                                 answerMeta.innerHTML += '<span class="badge badge-category">' + escHtml(data.category) + '</span>';
+                            }
+                            if (data.risk_level) {
+                                answerMeta.innerHTML += '<span class="badge badge-risk-' + data.risk_level + '">' + escHtml(data.risk_level) + ' risk</span>';
+                            }
+                            if (data.follow_up_questions) {
+                                showFollowUps(data.follow_up_questions);
                             }
                         } else if (data.type === 'token') {
                             fullAnswer += data.token;
@@ -907,22 +962,26 @@
                         } else if (data.type === 'done') {
                             streamingIndicator.style.display = 'none';
                             rawAnswer = fullAnswer;
-                            const jLabel = currentJurisdiction === 'all' ? 'All Jurisdictions' : currentJurisdiction.replace('_', ' ');
+                            var jLabel = currentJurisdiction === 'all' ? 'All Jurisdictions' : currentJurisdiction.replace('_', ' ');
                             answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
                             answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(jLabel) + '</span>';
+                            if (data.confidence) showConfidence(data.confidence);
                         } else if (data.type === 'error') {
                             streamingIndicator.style.display = 'none';
-                            answerContent.innerHTML = '<p style="color:var(--error)">' + escHtml(data.message || 'Generation failed. Please try again.') + '</p>';
+                            answerContent.innerHTML = '<p style="color:var(--error)">' + escHtml(data.message || 'Generation failed.') + '</p>';
                         }
                     } catch {}
                 }
             }
 
-            // Hide streaming indicator in case stream ends without 'done' event
             streamingIndicator.style.display = 'none';
             if (fullAnswer) rawAnswer = fullAnswer;
-
             answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // Show FATF widget if query mentions greylist
+            if (question.toLowerCase().includes('greylist') || question.toLowerCase().includes('grey list') || question.toLowerCase().includes('fatf')) {
+                fatfWidget.classList.add('visible');
+            }
 
         } catch (err) {
             loadingSection.classList.remove('visible');
@@ -933,8 +992,78 @@
             } else if (msg.includes('rate-limit') || msg.includes('429')) {
                 errorMsg.textContent = 'The AI service is temporarily rate-limited. Please wait a moment and try again.';
             } else {
-                errorMsg.textContent = msg || "We couldn't process your question. Please try rephrasing or check your connection.";
+                errorMsg.textContent = msg || "We couldn't process your question. Please try rephrasing.";
             }
+            errorMsg.classList.add('visible');
+        } finally {
+            isQuerying = false;
+            searchBtn.disabled = false;
+        }
+    }
+
+    // Comparison mode
+    async function submitComparison(topic) {
+        if (selectedCompareJurisdictions.length < 2) {
+            errorMsg.textContent = 'Please select at least 2 jurisdictions to compare.';
+            errorMsg.classList.add('visible');
+            return;
+        }
+
+        isQuerying = true;
+        searchBtn.disabled = true;
+        rawAnswer = '';
+        lastQuestion = topic;
+        errorMsg.classList.remove('visible');
+        answerSection.classList.remove('visible');
+        loadingSection.classList.add('visible');
+        answerContent.innerHTML = '';
+        sourcesList.innerHTML = '';
+        answerMeta.innerHTML = '';
+        confidenceMeter.style.display = 'none';
+        followUps.classList.remove('visible');
+
+        saveToHistory('[Compare] ' + topic);
+
+        try {
+            var res = await fetch(API_BASE + '/api/compare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic: topic, jurisdictions: selectedCompareJurisdictions, top_k: 3 })
+            });
+
+            if (!res.ok) {
+                var err = await res.json().catch(function() { return {}; });
+                throw new Error(err.detail || 'Comparison failed');
+            }
+
+            var data = await res.json();
+
+            loadingSection.classList.remove('visible');
+            answerSection.classList.add('visible');
+
+            answerMeta.innerHTML = '<span class="badge badge-category">COMPARISON</span>';
+            if (data.risk_level) {
+                answerMeta.innerHTML += '<span class="badge badge-risk-' + data.risk_level + '">' + escHtml(data.risk_level) + ' risk</span>';
+            }
+            answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
+            answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(selectedCompareJurisdictions.join(' vs ')) + '</span>';
+
+            rawAnswer = data.synthesis;
+            answerContent.innerHTML = renderMarkdown(data.synthesis);
+
+            // Combine sources from all jurisdictions
+            var allSources = [];
+            data.comparisons.forEach(function(c) {
+                c.sources.forEach(function(s) { allSources.push(s); });
+            });
+            lastSources = allSources;
+            renderSources(allSources);
+
+            answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        } catch (err) {
+            loadingSection.classList.remove('visible');
+            errorMsg.textContent = err.message || 'Comparison failed. Please try again.';
             errorMsg.classList.add('visible');
         } finally {
             isQuerying = false;
@@ -965,11 +1094,7 @@
         });
     }
 
-    function escHtml(str) {
-        var d = document.createElement('div');
-        d.textContent = str;
-        return d.innerHTML;
-    }
+    function escHtml(str) { var d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
 
     // Health polling
     var backendConnected = false;
@@ -983,6 +1108,9 @@
                 initOverlay.classList.add('hidden');
                 connDot.style.background = 'var(--success)';
                 connectionStatus.title = 'Connected — ' + (data.documents_indexed || 0) + ' documents indexed';
+                document.getElementById('footerDocs').textContent = 'Documents: ' + (data.documents_indexed || 0);
+                document.getElementById('footerModel').textContent = 'Model: ' + (data.model || 'AI');
+                fatfWidget.classList.add('visible');
                 return true;
             }
         } catch {
@@ -993,16 +1121,14 @@
     }
 
     var healthAttempts = 0;
-    var maxHealthAttempts = 5; // 5 * 3s = 15s max wait, then show UI
+    var maxHealthAttempts = 5;
 
     async function pollHealth() {
         healthAttempts++;
         var ready = await checkHealth();
         if (!ready) {
             if (healthAttempts >= maxHealthAttempts) {
-                // Show UI anyway — user can still browse, queries will fail gracefully
                 initOverlay.classList.add('hidden');
-                // Keep retrying in background silently
                 setInterval(checkHealth, 15000);
             } else {
                 setTimeout(pollHealth, 3000);

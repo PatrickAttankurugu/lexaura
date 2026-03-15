@@ -26,6 +26,36 @@ JURISDICTION_MAP: dict[str, str | None] = {
 
 VALID_JURISDICTIONS = frozenset(JURISDICTION_MAP.keys())
 
+# Regulatory synonym expansion — maps abbreviations and common terms to their
+# full forms so that queries match chunks using different terminology.
+REGULATORY_SYNONYMS: dict[str, list[str]] = {
+    "kyc": ["know your customer", "customer due diligence", "cdd", "customer identification", "cip"],
+    "aml": ["anti-money laundering", "money laundering prevention", "ml/tf"],
+    "cft": ["countering the financing of terrorism", "counter terrorism financing", "combating financing of terrorism"],
+    "str": ["suspicious transaction report", "suspicious activity report", "sar"],
+    "ctr": ["currency transaction report", "cash transaction report"],
+    "pep": ["politically exposed person", "politically exposed persons", "public official", "senior political figure"],
+    "edd": ["enhanced due diligence", "advanced due diligence", "heightened due diligence"],
+    "bvn": ["bank verification number"],
+    "nin": ["national identification number"],
+    "fatf": ["financial action task force"],
+    "nfiu": ["nigeria financial intelligence unit"],
+    "fic": ["financial intelligence centre", "financial intelligence center"],
+    "fica": ["financial intelligence centre act"],
+    "cbn": ["central bank of nigeria"],
+    "bog": ["bank of ghana"],
+    "cbk": ["central bank of kenya"],
+    "sarb": ["south african reserve bank"],
+    "greylist": ["grey list", "gray list", "graylist", "increased monitoring"],
+    "beneficial owner": ["beneficial ownership", "ultimate beneficial owner", "ubo"],
+    "sanctions": ["targeted financial sanctions", "designated persons", "sanctions screening"],
+    "de-risking": ["derisking", "de risking", "correspondent banking withdrawal"],
+    "goaml": ["go aml", "goaml portal", "aml reporting portal"],
+    "tipping off": ["tipping-off", "tip off", "alerting suspect"],
+    "travel rule": ["wire transfer rule", "originator information"],
+    "mobile money": ["mobile financial services", "mfs", "e-money", "electronic money"],
+}
+
 # Common regulatory stop words to ignore in keyword scoring
 _STOP_WORDS = frozenset(
     "the a an is are was were be been being have has had do does did will would "
@@ -40,6 +70,30 @@ def _tokenize(text: str) -> list[str]:
     """Simple whitespace + punctuation tokenizer, lowercased, stop words removed."""
     words = re.findall(r"[a-z0-9]+", text.lower())
     return [w for w in words if w not in _STOP_WORDS and len(w) > 1]
+
+
+def expand_query(question: str) -> str:
+    """Expand a query with regulatory synonyms for better retrieval coverage.
+
+    For example, 'KYC requirements' becomes
+    'KYC know your customer customer due diligence cdd requirements'.
+    """
+    question_lower = question.lower()
+    expansions: list[str] = []
+
+    for term, synonyms in REGULATORY_SYNONYMS.items():
+        if term in question_lower:
+            expansions.extend(synonyms)
+        else:
+            for syn in synonyms:
+                if syn in question_lower:
+                    expansions.append(term)
+                    expansions.extend(s for s in synonyms if s != syn)
+                    break
+
+    if expansions:
+        return f"{question} {' '.join(expansions)}"
+    return question
 
 
 def _keyword_score(query_tokens: list[str], text: str) -> float:
@@ -84,8 +138,9 @@ def _deduplicate_sources(candidates: list[dict], top_k: int) -> list[dict]:
 def _retrieve_sync(question: str, jurisdiction: str, top_k: int) -> list[dict]:
     """Synchronous retrieval logic (run in thread pool)."""
     client = get_qdrant_client()
+    expanded = expand_query(question)
     query_vector = embed_query(question)
-    query_tokens = _tokenize(question)
+    query_tokens = _tokenize(expanded)
 
     search_filter = None
     country_value = JURISDICTION_MAP.get(jurisdiction.lower())

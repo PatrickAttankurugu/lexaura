@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     top_k: int = 5
     max_question_length: int = 500
     allowed_origins: str = "*"
-    rate_limit_query: str = "10/minute"
+    rate_limit_query: str = "30/minute"
     rate_limit_admin: str = "1/minute"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}

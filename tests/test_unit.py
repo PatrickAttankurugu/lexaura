@@ -221,7 +221,7 @@ def test_regulatory_docs_structure():
     for doc in REGULATORY_DOCS:
         assert "title" in doc
         assert "url" in doc
-        assert doc["url"].startswith("https://"), f"URL should be https: {doc['url']}"
+        assert doc["url"].startswith(("https://", "local://")), f"URL should be https or local: {doc['url']}"
         assert "country" in doc
         assert "body" in doc
         assert "year" in doc
@@ -318,3 +318,163 @@ def test_settings_defaults():
     assert settings.max_question_length == 500
     assert settings.embedding_model == "all-MiniLM-L6-v2"
     assert settings.collection_name == "lexaura_regulations"
+
+
+# ─── Risk Classification ────────────────────────────────────────────────────
+
+from backend.generation.generator import classify_risk
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("What are the sanctions violation penalties?", "critical"),
+        ("How does terrorism financing affect compliance?", "critical"),
+        ("What are PEP due diligence requirements?", "high"),
+        ("What happens with money laundering non-compliance?", "high"),
+        ("What are the STR filing requirements?", "high"),
+        ("What are the KYC requirements for banks?", "medium"),
+        ("What is the reporting threshold for CTR?", "medium"),
+        ("What is the general compliance overview?", "low"),
+        ("Tell me about regulation in Africa", "medium"),  # default
+    ],
+)
+def test_classify_risk(question: str, expected: str):
+    result = classify_risk(question)
+    assert result == expected, f"Expected '{expected}' for '{question}', got '{result}'"
+
+
+# ─── Confidence Scoring ─────────────────────────────────────────────────────
+
+from backend.generation.generator import compute_confidence
+
+
+def test_compute_confidence_high():
+    sources = [
+        {"source_title": "Doc A", "country": "Nigeria", "year": 2022, "relevance_score": 0.9},
+        {"source_title": "Doc B", "country": "Nigeria", "year": 2020, "relevance_score": 0.85},
+        {"source_title": "Doc C", "country": "Nigeria", "year": 2021, "relevance_score": 0.75},
+    ]
+    answer = "Under Section 3 of the Act 2022, banks must comply with Regulation 5. The CBN requires NGN 500,000 threshold per R.10 guidelines."
+    result = compute_confidence("KYC requirements in Nigeria", sources, answer, "nigeria")
+    assert result["level"] == "high"
+    assert result["overall"] >= 0.7
+    assert 0 <= result["source_coverage"] <= 1
+    assert 0 <= result["citation_density"] <= 1
+    assert 0 <= result["jurisdiction_match"] <= 1
+
+
+def test_compute_confidence_jurisdiction_all():
+    sources = [
+        {"source_title": "Doc A", "country": "Nigeria", "year": 2022, "relevance_score": 0.6},
+    ]
+    result = compute_confidence("General question", sources, "Short answer", "all")
+    assert result["jurisdiction_match"] == 1.0
+
+
+def test_compute_confidence_no_citations():
+    sources = [
+        {"source_title": "Doc A", "country": "Ghana", "year": 2020, "relevance_score": 0.3},
+    ]
+    result = compute_confidence("Something", sources, "A vague answer with no specifics.", "ghana")
+    assert result["citation_density"] == 0.0
+
+
+# ─── Follow-up Generation ───────────────────────────────────────────────────
+
+from backend.generation.generator import generate_follow_ups
+
+
+def test_follow_ups_returns_list():
+    result = generate_follow_ups("What are KYC requirements?", "KYC")
+    assert isinstance(result, list)
+    assert len(result) <= 3
+    assert all(isinstance(q, str) for q in result)
+
+
+def test_follow_ups_category_specific():
+    kyc_result = generate_follow_ups("What are KYC requirements?", "KYC")
+    aml_result = generate_follow_ups("What is AML compliance?", "AML")
+    # Different categories should give different follow-ups
+    assert kyc_result != aml_result
+
+
+def test_follow_ups_filters_similar():
+    result = generate_follow_ups("What are the penalties for AML non-compliance?", "Penalties")
+    for q in result:
+        # None should be a near-duplicate of the original
+        assert q.lower() != "what are the penalties for aml non-compliance?"
+
+
+def test_follow_ups_unknown_category():
+    result = generate_follow_ups("Random question", "UnknownCategory")
+    assert isinstance(result, list)
+    assert len(result) > 0
+
+
+# ─── Query Expansion ────────────────────────────────────────────────────────
+
+from backend.retrieval.retriever import expand_query
+
+
+def test_expand_query_kyc():
+    expanded = expand_query("What are KYC requirements?")
+    assert "know your customer" in expanded.lower()
+    assert "customer due diligence" in expanded.lower()
+
+
+def test_expand_query_synonym_reverse():
+    expanded = expand_query("What is customer due diligence?")
+    assert "kyc" in expanded.lower()
+
+
+def test_expand_query_no_match():
+    original = "What is the weather like?"
+    expanded = expand_query(original)
+    assert expanded == original
+
+
+def test_expand_query_multiple_terms():
+    expanded = expand_query("KYC and AML requirements for PEP screening")
+    assert "know your customer" in expanded.lower()
+    assert "anti-money laundering" in expanded.lower()
+    assert "politically exposed person" in expanded.lower()
+
+
+# ─── Comparison Models ──────────────────────────────────────────────────────
+
+from backend.models import CompareRequest, CompareResponse, JurisdictionComparison, ConfidenceBreakdown
+
+
+def test_compare_request_valid():
+    req = CompareRequest(topic="AML requirements", jurisdictions=["nigeria", "ghana"])
+    assert req.top_k == 3
+    assert len(req.jurisdictions) == 2
+
+
+def test_compare_request_rejects_single_jurisdiction():
+    with pytest.raises(ValidationError):
+        CompareRequest(topic="AML", jurisdictions=["nigeria"])
+
+
+def test_compare_request_rejects_too_many():
+    with pytest.raises(ValidationError):
+        CompareRequest(topic="AML", jurisdictions=["nigeria", "ghana", "kenya", "south_africa", "international", "all"])
+
+
+def test_confidence_breakdown_model():
+    cb = ConfidenceBreakdown(
+        source_coverage=0.8, citation_density=0.6,
+        jurisdiction_match=1.0, overall=0.78, level="high",
+    )
+    assert cb.overall == 0.78
+    assert cb.level == "high"
+
+
+def test_jurisdiction_comparison_model():
+    jc = JurisdictionComparison(
+        jurisdiction="nigeria", summary="Summary text",
+        key_requirements=["Req 1", "Req 2"], sources=[],
+    )
+    assert jc.jurisdiction == "nigeria"
+    assert len(jc.key_requirements) == 2

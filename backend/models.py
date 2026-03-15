@@ -38,6 +38,16 @@ class SourceDocument(BaseModel):
     relevance_score: float
 
 
+class ConfidenceBreakdown(BaseModel):
+    """Confidence scoring breakdown for answer quality."""
+
+    source_coverage: float = Field(description="How well sources cover the question (0-1)")
+    citation_density: float = Field(description="Density of specific regulatory citations in the answer (0-1)")
+    jurisdiction_match: float = Field(description="How well sources match requested jurisdiction (0-1)")
+    overall: float = Field(description="Overall confidence score (0-1)")
+    level: str = Field(description="Human-readable level: high, medium, low")
+
+
 class QueryResponse(BaseModel):
     """Response model for regulatory Q&A queries."""
 
@@ -46,6 +56,42 @@ class QueryResponse(BaseModel):
     category: str
     processing_time_ms: int
     jurisdiction_filter: str
+    confidence: ConfidenceBreakdown | None = None
+    follow_up_questions: list[str] = Field(default_factory=list)
+    risk_level: str | None = Field(default=None, description="Risk classification: low, medium, high, critical")
+
+
+class CompareRequest(BaseModel):
+    """Request model for multi-jurisdiction comparison."""
+
+    topic: str = Field(..., min_length=1, max_length=500, description="The regulatory topic to compare")
+    jurisdictions: list[str] = Field(
+        ...,
+        min_length=2,
+        max_length=5,
+        description="List of jurisdictions to compare",
+    )
+    top_k: int = Field(default=3, ge=1, le=10, description="Sources per jurisdiction")
+
+
+class JurisdictionComparison(BaseModel):
+    """Comparison data for a single jurisdiction."""
+
+    jurisdiction: str
+    summary: str
+    key_requirements: list[str]
+    thresholds: dict[str, str] = Field(default_factory=dict)
+    sources: list[SourceDocument]
+
+
+class CompareResponse(BaseModel):
+    """Response model for multi-jurisdiction comparison."""
+
+    topic: str
+    comparisons: list[JurisdictionComparison]
+    synthesis: str = Field(description="Overall analysis highlighting key differences and similarities")
+    processing_time_ms: int
+    risk_level: str | None = None
 
 
 class DocumentInfo(BaseModel):

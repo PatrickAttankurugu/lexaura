@@ -198,23 +198,42 @@ If a financial institution suspects or has reasonable grounds to suspect that fu
 RECOMMENDATION 22: CUSTOMER DUE DILIGENCE FOR DNFBPs
 Designated Non-Financial Businesses and Professions (DNFBPs) including casinos, real estate agents, dealers in precious metals, lawyers, and accountants should be subject to CDD requirements.
 
-FATF GREYLIST — AFRICAN COUNTRIES (as of 2024):
-The following African countries are on the FATF list of "Jurisdictions under Increased Monitoring" (commonly known as the greylist):
-1. Nigeria — Added February 2023. Deficiencies identified in beneficial ownership transparency, TF investigations, and sanctions implementation
-2. South Africa — Added February 2023. Strategic deficiencies in AML/CFT framework, particularly regarding TF prosecutions and beneficial ownership
-3. Tanzania — Added October 2022. Identified deficiencies in ML investigations, beneficial ownership, and TF risk assessment
-4. Democratic Republic of Congo — Ongoing monitoring for AML/CFT deficiencies
-5. Mozambique — Under increased monitoring
-6. Mali — Monitoring continues
+FATF GREYLIST — AFRICAN COUNTRIES (as of February 2026):
+The following African countries are on the FATF list of "Jurisdictions under Increased Monitoring" (commonly known as the greylist) as of the February 2026 plenary:
 
-Implications of FATF Greylisting for African Countries:
-(a) Increased scrutiny from international correspondent banks
-(b) Higher compliance costs for cross-border transactions
-(c) Potential reduction in foreign direct investment
-(d) Enhanced due diligence requirements imposed by foreign financial institutions on transactions involving greylisted countries
-(e) Reputational damage affecting the entire financial sector
-(f) Risk of being moved to the "blacklist" (High-Risk Jurisdictions subject to a Call for Action) if deficiencies are not addressed
-(g) Correspondent banking relationships may be terminated (de-risking), particularly affecting remittance flows
+CURRENTLY ON THE GREYLIST:
+1. Kenya — Under increased monitoring. Deficiencies in ML investigations, legal frameworks for TF, and implementation of targeted financial sanctions
+2. Namibia — Identified deficiencies in AML/CFT supervision, beneficial ownership transparency, and international cooperation
+3. Cameroon — Strategic deficiencies in risk-based supervision, STR analysis, and TF investigations
+4. Algeria — Ongoing monitoring for AML/CFT deficiencies in TF risk assessment and NPO supervision
+5. Angola — Deficiencies in beneficial ownership framework, supervision of financial institutions, and international cooperation
+6. Côte d'Ivoire — Under monitoring for deficiencies in risk-based supervision, ML investigations, and confiscation
+7. Democratic Republic of Congo — Continuing monitoring for AML/CFT deficiencies including beneficial ownership and TF investigation capabilities
+8. South Sudan — Strategic deficiencies in AML/CFT institutional framework, FIU capacity, and sanctions implementation
+
+RECENTLY REMOVED FROM THE GREYLIST (October 2025):
+- Nigeria — Removed after demonstrating substantial progress in addressing strategic deficiencies. Key improvements: enhanced beneficial ownership framework, increased TF investigations and prosecutions, improved sanctions implementation through the EFCC and NFIU
+- South Africa — Removed after addressing deficiencies. Key improvements: increased ML/TF investigations and prosecutions, enhanced FICA implementation, improved beneficial ownership transparency through CIPC amendments
+- Mozambique — Removed after addressing strategic AML/CFT deficiencies
+- Burkina Faso — Removed from increased monitoring
+
+COMPLIANCE IMPLICATIONS OF FATF GREYLISTING:
+(a) Increased scrutiny from international correspondent banks — transactions involving greylisted countries face enhanced monitoring
+(b) Higher compliance costs for cross-border transactions — additional KYC/EDD requirements may delay processing
+(c) Potential reduction in foreign direct investment due to perceived regulatory risk
+(d) Enhanced due diligence requirements imposed by foreign financial institutions on all transactions involving greylisted jurisdictions
+(e) Reputational damage affecting the entire financial sector and sovereign credit ratings
+(f) Risk of being moved to the "blacklist" (High-Risk Jurisdictions subject to a Call for Action) if deficiencies are not addressed within agreed timelines
+(g) Correspondent banking relationships may be terminated (de-risking), particularly affecting remittance flows critical to African economies
+(h) Insurance and trade finance costs increase for businesses operating in greylisted jurisdictions
+
+IMPLICATIONS OF DELISTING (Nigeria, South Africa):
+(a) Reduced compliance burden for correspondent banking relationships
+(b) Potential restoration of terminated banking relationships
+(c) Improved access to international capital markets and trade finance
+(d) Continued monitoring by FATF through follow-up assessments
+(e) Requirement to maintain and build upon reforms — backsliding may result in re-listing
+(f) Signal to international community of strengthened AML/CFT frameworks
 
 FATF TRAVEL RULE (RECOMMENDATION 16):
 For wire transfers of USD/EUR 1,000 or more, financial institutions must include and transmit:

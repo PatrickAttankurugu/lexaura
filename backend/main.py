@@ -19,13 +19,21 @@ from slowapi.util import get_remote_address
 from backend.config import settings
 from backend.generation.generator import (
     classify_query,
+    classify_risk,
+    compute_confidence,
     generate_answer,
     generate_answer_stream,
+    generate_comparison,
+    generate_follow_ups,
 )
 from backend.ingestion.pipeline import run_ingestion
 from backend.models import (
+    CompareRequest,
+    CompareResponse,
+    ConfidenceBreakdown,
     DocumentInfo,
     HealthResponse,
+    JurisdictionComparison,
     QueryRequest,
     QueryResponse,
     SourceDocument,
@@ -113,7 +121,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="LEXAURA",
     description="African Regulatory Intelligence, Powered by AI",
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -236,18 +244,21 @@ async def query(body: QueryRequest, request: Request):
         )
     except Exception as e:
         error_msg = str(e)
+        logger.error("generation_error", error=error_msg, error_type=type(e).__name__)
         if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg or "quota" in error_msg.lower():
             raise HTTPException(
                 status_code=429,
                 detail="The AI service is temporarily rate-limited. Please wait a moment and try again.",
             )
-        logger.error("generation_failed", error=error_msg)
         raise HTTPException(
             status_code=502,
             detail="Failed to generate an answer. Please try again shortly.",
         )
 
     category = classify_query(body.question)
+    risk_level = classify_risk(body.question)
+    confidence = compute_confidence(body.question, sources, answer, body.jurisdiction)
+    follow_ups = generate_follow_ups(body.question, category)
     elapsed_ms = int((time.time() - start) * 1000)
 
     result = {
@@ -256,6 +267,9 @@ async def query(body: QueryRequest, request: Request):
         "category": category,
         "processing_time_ms": elapsed_ms,
         "jurisdiction_filter": body.jurisdiction,
+        "confidence": confidence,
+        "follow_up_questions": follow_ups,
+        "risk_level": risk_level,
     }
     await _cache_set(ck, result)
 
@@ -264,6 +278,8 @@ async def query(body: QueryRequest, request: Request):
         question=body.question[:80],
         jurisdiction=body.jurisdiction,
         category=category,
+        risk_level=risk_level,
+        confidence=confidence["overall"],
         sources_count=len(sources),
         processing_time_ms=elapsed_ms,
     )
@@ -296,32 +312,41 @@ async def query_stream(body: QueryRequest, request: Request):
         )
 
     category = classify_query(body.question)
+    risk_level = classify_risk(body.question)
+    follow_ups = generate_follow_ups(body.question, category)
     start = time.time()
 
     async def event_generator():
         sources_data = [s.model_dump() for s in _format_sources(sources)]
-        yield f"data: {json.dumps({'type': 'sources', 'sources': sources_data, 'category': category})}\n\n"
+        yield f"data: {json.dumps({'type': 'sources', 'sources': sources_data, 'category': category, 'risk_level': risk_level, 'follow_up_questions': follow_ups})}\n\n"
 
+        full_answer = ""
         try:
             async for token in generate_answer_stream(
                 question=body.question,
                 sources=sources,
                 jurisdiction=body.jurisdiction,
             ):
+                full_answer += token
                 yield f"data: {json.dumps({'type': 'token', 'token': token})}\n\n"
         except Exception as e:
             logger.error("stream_generation_failed", error=str(e), question=body.question[:80])
             yield f"data: {json.dumps({'type': 'error', 'message': 'Generation failed. Please try again.'})}\n\n"
             return
 
+        # Compute confidence after answer is complete
+        confidence = compute_confidence(body.question, sources, full_answer, body.jurisdiction)
         elapsed_ms = int((time.time() - start) * 1000)
-        yield f"data: {json.dumps({'type': 'done', 'processing_time_ms': elapsed_ms})}\n\n"
+
+        yield f"data: {json.dumps({'type': 'done', 'processing_time_ms': elapsed_ms, 'confidence': confidence})}\n\n"
 
         logger.info(
             "stream_query_completed",
             question=body.question[:80],
             jurisdiction=body.jurisdiction,
             category=category,
+            risk_level=risk_level,
+            confidence=confidence["overall"],
             sources_count=len(sources),
             processing_time_ms=elapsed_ms,
         )
@@ -334,6 +359,81 @@ async def query_stream(body: QueryRequest, request: Request):
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
+    )
+
+
+@app.post("/api/compare", response_model=CompareResponse)
+@limiter.limit(settings.rate_limit_query)
+async def compare_jurisdictions(body: CompareRequest, request: Request):
+    """Compare regulatory requirements across multiple jurisdictions."""
+    for j in body.jurisdictions:
+        _validate_jurisdiction(j)
+
+    if ingestion_status["running"]:
+        raise HTTPException(
+            status_code=503,
+            detail="System is initializing. Please wait a moment and try again.",
+        )
+
+    start = time.time()
+
+    # Retrieve sources for each jurisdiction in parallel
+    retrieve_tasks = {
+        j: aretrieve(question=body.topic, jurisdiction=j, top_k=body.top_k)
+        for j in body.jurisdictions
+    }
+    results = {}
+    for j, task in retrieve_tasks.items():
+        results[j] = await task
+
+    # Check we have at least some sources
+    total_sources = sum(len(s) for s in results.values())
+    if total_sources == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="No relevant regulatory documents found for comparison.",
+        )
+
+    # Generate comparison
+    try:
+        synthesis = await generate_comparison(body.topic, results)
+    except Exception as e:
+        error_msg = str(e)
+        if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            raise HTTPException(status_code=429, detail="AI service rate-limited. Try again shortly.")
+        logger.error("comparison_generation_failed", error=error_msg)
+        raise HTTPException(status_code=502, detail="Failed to generate comparison.")
+
+    # Build comparison response
+    comparisons = []
+    for j in body.jurisdictions:
+        sources = results.get(j, [])
+        formatted = _format_sources(sources)
+        comparisons.append(
+            JurisdictionComparison(
+                jurisdiction=j,
+                summary="",
+                key_requirements=[],
+                sources=formatted,
+            )
+        )
+
+    risk_level = classify_risk(body.topic)
+    elapsed_ms = int((time.time() - start) * 1000)
+
+    logger.info(
+        "comparison_completed",
+        topic=body.topic[:80],
+        jurisdictions=body.jurisdictions,
+        processing_time_ms=elapsed_ms,
+    )
+
+    return CompareResponse(
+        topic=body.topic,
+        comparisons=comparisons,
+        synthesis=synthesis,
+        processing_time_ms=elapsed_ms,
+        risk_level=risk_level,
     )
 
 

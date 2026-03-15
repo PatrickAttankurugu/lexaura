@@ -1,6 +1,7 @@
-"""Document loading from PDFs and web sources."""
+"""Document loading from PDFs, web sources, and local files."""
 
 import io
+from pathlib import Path
 
 import fitz
 import httpx
@@ -9,6 +10,9 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from backend.utils.logger import get_logger
 
 logger = get_logger("loader")
+
+# Base directory for resolving local:// paths
+_BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Browser-like headers — required by FATF and many government sites
 _HEADERS = {
@@ -67,11 +71,21 @@ def extract_text_from_html(html: str) -> str:
     return text.strip()
 
 
+def load_local_pdf(path: str) -> bytes:
+    """Read a local PDF file. Path is relative to project root."""
+    # Strip the local:// prefix
+    rel_path = path.replace("local://", "")
+    full_path = _BASE_DIR / rel_path
+    if not full_path.exists():
+        raise FileNotFoundError(f"Local PDF not found: {full_path}")
+    return full_path.read_bytes()
+
+
 async def load_document(url: str, title: str, doc_type: str = "pdf") -> str | None:
-    """Load a document from URL and extract text.
+    """Load a document from URL, local path, or HTML and extract text.
 
     Args:
-        url: The document URL.
+        url: The document URL or local:// path.
         title: Document title for logging.
         doc_type: Either "pdf" or "html".
 
@@ -79,11 +93,21 @@ async def load_document(url: str, title: str, doc_type: str = "pdf") -> str | No
         Extracted text or None if loading fails.
     """
     try:
-        logger.info("downloading_document", title=title, url=url, doc_type=doc_type)
+        is_local = url.startswith("local://")
+        logger.info(
+            "loading_document",
+            title=title,
+            url=url,
+            doc_type=doc_type,
+            local=is_local,
+        )
 
         if doc_type == "html":
             html = await download_html(url)
             text = extract_text_from_html(html)
+        elif is_local:
+            pdf_bytes = load_local_pdf(url)
+            text = extract_text_from_pdf(pdf_bytes)
         else:
             pdf_bytes = await download_pdf(url)
             text = extract_text_from_pdf(pdf_bytes)
