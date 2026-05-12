@@ -6,13 +6,13 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    google_api_key: str = ""
+    anthropic_api_key: str = ""
     admin_api_key: str = ""
     qdrant_host: str = "localhost"
     qdrant_port: int = 6333
     environment: str = "development"
     log_level: str = "INFO"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "claude-haiku-4-5-20251001"
     max_tokens: int = 2000
     temperature: float = 0.2
     static_dir: str = "./frontend"

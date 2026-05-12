@@ -1,12 +1,10 @@
-"""Gemini API call with streaming support, confidence scoring, and follow-up suggestions."""
+"""Anthropic Claude API call with streaming support, confidence scoring, and follow-up suggestions."""
 
 import asyncio
 import re
 from collections.abc import AsyncGenerator
-from functools import partial
 
-from google import genai
-from google.genai import types
+import anthropic
 
 from backend.config import settings
 from backend.generation.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, COMPARISON_PROMPT_TEMPLATE
@@ -14,7 +12,7 @@ from backend.utils.logger import get_logger
 
 logger = get_logger("generator")
 
-_client: genai.Client | None = None
+_client: anthropic.Anthropic | None = None
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "KYC": [
@@ -49,7 +47,6 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
     ],
 }
 
-# Risk classification keywords — maps query topics to risk levels
 RISK_KEYWORDS: dict[str, list[str]] = {
     "critical": [
         "sanctions violation", "terrorism financing", "proliferation",
@@ -73,20 +70,16 @@ RISK_KEYWORDS: dict[str, list[str]] = {
 }
 
 
-def _get_client() -> genai.Client:
-    """Get or create the Gemini client (singleton)."""
+def _get_client() -> anthropic.Anthropic:
     global _client
     if _client is None:
-        if not settings.google_api_key:
-            raise RuntimeError(
-                "GOOGLE_API_KEY is not set. Add it to your .env file."
-            )
-        _client = genai.Client(api_key=settings.google_api_key)
+        if not settings.anthropic_api_key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to your .env file.")
+        _client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
     return _client
 
 
 def classify_query(question: str) -> str:
-    """Classify a query into a regulatory category based on keywords."""
     question_lower = question.lower()
     best_category = "General"
     best_score = 0
@@ -99,7 +92,6 @@ def classify_query(question: str) -> str:
 
 
 def classify_risk(question: str) -> str:
-    """Classify the risk level of a regulatory query."""
     question_lower = question.lower()
     for level in ["critical", "high", "medium", "low"]:
         for kw in RISK_KEYWORDS[level]:
@@ -114,14 +106,11 @@ def compute_confidence(
     answer: str,
     jurisdiction: str,
 ) -> dict:
-    """Compute a confidence breakdown for the generated answer."""
-    # Source coverage: how many sources have reasonable relevance
     scores = [s.get("relevance_score", 0) for s in sources]
     avg_score = sum(scores) / len(scores) if scores else 0
     high_relevance_count = sum(1 for s in scores if s > 0.5)
     source_coverage = min(1.0, (high_relevance_count / max(len(sources), 1)) * 1.2)
 
-    # Citation density: count regulatory citations in the answer
     citation_patterns = [
         r"Section\s+\d",
         r"Act\s+\d{3,4}",
@@ -136,7 +125,6 @@ def compute_confidence(
     )
     citation_density = min(1.0, citation_count / 8)
 
-    # Jurisdiction match
     if jurisdiction == "all":
         jurisdiction_match = 1.0
     else:
@@ -164,7 +152,6 @@ def compute_confidence(
 
 
 def generate_follow_ups(question: str, category: str) -> list[str]:
-    """Generate contextual follow-up question suggestions based on the query."""
     follow_ups_by_category: dict[str, list[str]] = {
         "KYC": [
             "What documents are required for enhanced due diligence?",
@@ -211,14 +198,12 @@ def generate_follow_ups(question: str, category: str) -> list[str]:
         "What are the latest regulatory updates in this area?",
     ])
 
-    # Filter out suggestions too similar to the original question
     question_lower = question.lower()
     filtered = [s for s in suggestions if not _is_similar(question_lower, s.lower())]
     return filtered[:3]
 
 
 def _is_similar(q1: str, q2: str) -> bool:
-    """Check if two questions are substantially similar."""
     words1 = set(q1.split())
     words2 = set(q2.split())
     if not words1 or not words2:
@@ -228,7 +213,6 @@ def _is_similar(q1: str, q2: str) -> bool:
 
 
 def build_context(sources: list[dict]) -> str:
-    """Build context string from retrieved source documents."""
     parts = []
     for i, src in enumerate(sources, 1):
         parts.append(
@@ -239,61 +223,51 @@ def build_context(sources: list[dict]) -> str:
 
 
 def _build_prompt(question: str, sources: list[dict], jurisdiction: str) -> str:
-    """Build the user prompt from question, sources, and jurisdiction."""
     context = build_context(sources)
     return USER_PROMPT_TEMPLATE.format(
         question=question, jurisdiction=jurisdiction, context=context
     )
 
 
-def _generate_sync(user_prompt: str) -> str:
-    """Synchronous Gemini call (runs in thread pool to avoid blocking)."""
-    client = _get_client()
-    response = client.models.generate_content(
-        model=settings.llm_model,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            max_output_tokens=settings.max_tokens,
-            temperature=settings.temperature,
-        ),
-    )
-    return response.text
-
-
 async def generate_answer(
     question: str, sources: list[dict], jurisdiction: str = "all"
 ) -> str:
-    """Generate a complete answer using Gemini (non-blocking)."""
+    client = _get_client()
     user_prompt = _build_prompt(question, sources, jurisdiction)
+
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, partial(_generate_sync, user_prompt))
+
+    def _call() -> str:
+        message = client.messages.create(
+            model=settings.llm_model,
+            max_tokens=settings.max_tokens,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_prompt}],
+        )
+        return message.content[0].text
+
+    return await loop.run_in_executor(None, _call)
 
 
 async def generate_answer_stream(
     question: str, sources: list[dict], jurisdiction: str = "all"
 ) -> AsyncGenerator[str, None]:
-    """Generate a streaming answer using Gemini (non-blocking)."""
     client = _get_client()
     user_prompt = _build_prompt(question, sources, jurisdiction)
 
     loop = asyncio.get_running_loop()
-
     queue: asyncio.Queue[str | None] = asyncio.Queue()
 
     def _stream_worker() -> None:
         try:
-            for chunk in client.models.generate_content_stream(
+            with client.messages.stream(
                 model=settings.llm_model,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    max_output_tokens=settings.max_tokens,
-                    temperature=settings.temperature,
-                ),
-            ):
-                if chunk.text:
-                    loop.call_soon_threadsafe(queue.put_nowait, chunk.text)
+                max_tokens=settings.max_tokens,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user_prompt}],
+            ) as stream:
+                for text in stream.text_stream:
+                    loop.call_soon_threadsafe(queue.put_nowait, text)
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
 
@@ -310,7 +284,6 @@ async def generate_comparison(
     topic: str,
     jurisdiction_sources: dict[str, list[dict]],
 ) -> str:
-    """Generate a multi-jurisdiction comparison using Gemini."""
     context_parts = []
     for jurisdiction, sources in jurisdiction_sources.items():
         ctx = build_context(sources)
@@ -325,5 +298,16 @@ async def generate_comparison(
         context=combined_context,
     )
 
+    client = _get_client()
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, partial(_generate_sync, prompt))
+
+    def _call() -> str:
+        message = client.messages.create(
+            model=settings.llm_model,
+            max_tokens=settings.max_tokens,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        return message.content[0].text
+
+    return await loop.run_in_executor(None, _call)
