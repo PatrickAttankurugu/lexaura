@@ -1,10 +1,12 @@
-"""Anthropic Claude API call with streaming support, confidence scoring, and follow-up suggestions."""
+"""Gemini API call with streaming support, confidence scoring, and follow-up suggestions."""
 
 import asyncio
 import re
 from collections.abc import AsyncGenerator
+from functools import partial
 
-import anthropic
+from google import genai
+from google.genai import types
 
 from backend.config import settings
 from backend.generation.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, COMPARISON_PROMPT_TEMPLATE
@@ -12,7 +14,7 @@ from backend.utils.logger import get_logger
 
 logger = get_logger("generator")
 
-_client: anthropic.Anthropic | None = None
+_client: genai.Client | None = None
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "KYC": [
@@ -70,12 +72,12 @@ RISK_KEYWORDS: dict[str, list[str]] = {
 }
 
 
-def _get_client() -> anthropic.Anthropic:
+def _get_client() -> genai.Client:
     global _client
     if _client is None:
-        if not settings.anthropic_api_key:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to your .env file.")
-        _client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+        if not settings.google_api_key:
+            raise RuntimeError("GOOGLE_API_KEY is not set. Add it to your .env file.")
+        _client = genai.Client(api_key=settings.google_api_key)
     return _client
 
 
@@ -107,7 +109,6 @@ def compute_confidence(
     jurisdiction: str,
 ) -> dict:
     scores = [s.get("relevance_score", 0) for s in sources]
-    avg_score = sum(scores) / len(scores) if scores else 0
     high_relevance_count = sum(1 for s in scores if s > 0.5)
     source_coverage = min(1.0, (high_relevance_count / max(len(sources), 1)) * 1.2)
 
@@ -229,24 +230,26 @@ def _build_prompt(question: str, sources: list[dict], jurisdiction: str) -> str:
     )
 
 
+def _generate_sync(user_prompt: str) -> str:
+    client = _get_client()
+    response = client.models.generate_content(
+        model=settings.llm_model,
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            max_output_tokens=settings.max_tokens,
+            temperature=settings.temperature,
+        ),
+    )
+    return response.text
+
+
 async def generate_answer(
     question: str, sources: list[dict], jurisdiction: str = "all"
 ) -> str:
-    client = _get_client()
     user_prompt = _build_prompt(question, sources, jurisdiction)
-
     loop = asyncio.get_running_loop()
-
-    def _call() -> str:
-        message = client.messages.create(
-            model=settings.llm_model,
-            max_tokens=settings.max_tokens,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_prompt}],
-        )
-        return message.content[0].text
-
-    return await loop.run_in_executor(None, _call)
+    return await loop.run_in_executor(None, partial(_generate_sync, user_prompt))
 
 
 async def generate_answer_stream(
@@ -260,14 +263,17 @@ async def generate_answer_stream(
 
     def _stream_worker() -> None:
         try:
-            with client.messages.stream(
+            for chunk in client.models.generate_content_stream(
                 model=settings.llm_model,
-                max_tokens=settings.max_tokens,
-                system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": user_prompt}],
-            ) as stream:
-                for text in stream.text_stream:
-                    loop.call_soon_threadsafe(queue.put_nowait, text)
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    max_output_tokens=settings.max_tokens,
+                    temperature=settings.temperature,
+                ),
+            ):
+                if chunk.text:
+                    loop.call_soon_threadsafe(queue.put_nowait, chunk.text)
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
 
@@ -298,16 +304,5 @@ async def generate_comparison(
         context=combined_context,
     )
 
-    client = _get_client()
     loop = asyncio.get_running_loop()
-
-    def _call() -> str:
-        message = client.messages.create(
-            model=settings.llm_model,
-            max_tokens=settings.max_tokens,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return message.content[0].text
-
-    return await loop.run_in_executor(None, _call)
+    return await loop.run_in_executor(None, partial(_generate_sync, prompt))
