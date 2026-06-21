@@ -1,6 +1,15 @@
 # LEXAURA - African Regulatory Intelligence Platform
 ## Claude Code Build Instructions
 
+> **2.0 UPDATE (2026-06-21):** This file is the original v1 build brief and is kept for history.
+> The project has since shipped 2.0. Two things in here are now superseded:
+> 1. **LLM:** LEXAURA commits to **Google Gemini 2.5 Flash** (`gemini-2.5-flash`), accessed through
+>    `backend/generation/llm_provider.py`. Ignore all `Anthropic`/`ANTHROPIC_API_KEY`/`claude-3-5-haiku`
+>    references below — the only secret needed is `GOOGLE_API_KEY`.
+> 2. **Audience:** No longer Pastel-specific. LEXAURA is a general portfolio piece meant to impress
+>    any recruiter, with AI/ML engineering depth (grounded citations, eval scorecard, RAG transparency)
+>    as the headline. See `docs/superpowers/specs/2026-06-21-lexaura-2.0-design.md`.
+
 ---
 
 ## PROJECT OVERVIEW
@@ -25,7 +34,7 @@ This is a **portfolio/demo project** that must be:
 - **LangChain** — RAG orchestration
 - **Qdrant** — vector database (run via Docker)
 - **sentence-transformers** — embeddings (`all-MiniLM-L6-v2`, runs locally, no API key needed)
-- **Anthropic Claude API** — LLM for answer generation (`claude-3-5-haiku-20241022` for speed/cost)
+- **Google Gemini API** — LLM for answer generation (`gemini-2.5-flash` for speed/cost; behind `llm_provider.py`)
 - **PyMuPDF (fitz)** — PDF parsing
 - **httpx** — async HTTP for regulatory document fetching
 - **uvicorn** — ASGI server

@@ -26,6 +26,7 @@ from backend.generation.generator import (
     generate_comparison,
     generate_follow_ups,
 )
+from backend.generation.grounding import verify_grounding
 from backend.ingestion.pipeline import run_ingestion
 from backend.models import (
     CompareRequest,
@@ -38,7 +39,7 @@ from backend.models import (
     QueryResponse,
     SourceDocument,
 )
-from backend.retrieval.retriever import aretrieve, VALID_JURISDICTIONS
+from backend.retrieval.retriever import aretrieve, aretrieve_traced, VALID_JURISDICTIONS
 from backend.retrieval.vector_store import get_qdrant_client, get_collection_count
 from backend.utils.logger import get_logger, setup_logging
 
@@ -155,6 +156,7 @@ def _format_sources(sources: list[dict]) -> list[SourceDocument]:
             year=s["year"],
             snippet=s["text"][:150],
             relevance_score=s["relevance_score"],
+            provenance=s.get("provenance", "official_document"),
         )
         for s in sources
     ]
@@ -216,19 +218,24 @@ async def query(body: QueryRequest, request: Request):
 
     start = time.time()
 
-    # Check cache
+    # Check cache (bypassed for trace requests, which must run the live pipeline)
     ck = _cache_key(body.question, body.jurisdiction)
-    cached = await _cache_get(ck)
-    if cached:
-        logger.info("cache_hit", question=body.question[:80])
-        cached["processing_time_ms"] = 0
-        return QueryResponse(**cached)
+    if not body.include_trace:
+        cached = await _cache_get(ck)
+        if cached:
+            logger.info("cache_hit", question=body.question[:80])
+            cached["processing_time_ms"] = 0
+            return QueryResponse(**cached)
 
-    sources = await aretrieve(
-        question=body.question,
-        jurisdiction=body.jurisdiction,
-        top_k=body.top_k,
-    )
+    trace = None
+    if body.include_trace:
+        sources, trace = await aretrieve_traced(
+            question=body.question, jurisdiction=body.jurisdiction, top_k=body.top_k
+        )
+    else:
+        sources = await aretrieve(
+            question=body.question, jurisdiction=body.jurisdiction, top_k=body.top_k
+        )
 
     if not sources:
         raise HTTPException(
@@ -257,7 +264,10 @@ async def query(body: QueryRequest, request: Request):
 
     category = classify_query(body.question)
     risk_level = classify_risk(body.question)
-    confidence = compute_confidence(body.question, sources, answer, body.jurisdiction)
+    grounding = verify_grounding(answer, sources)
+    confidence = compute_confidence(
+        body.question, sources, answer, body.jurisdiction, groundedness=grounding["score"]
+    )
     follow_ups = generate_follow_ups(body.question, category)
     elapsed_ms = int((time.time() - start) * 1000)
 
@@ -268,10 +278,13 @@ async def query(body: QueryRequest, request: Request):
         "processing_time_ms": elapsed_ms,
         "jurisdiction_filter": body.jurisdiction,
         "confidence": confidence,
+        "grounding": grounding,
         "follow_up_questions": follow_ups,
         "risk_level": risk_level,
+        "trace": trace,
     }
-    await _cache_set(ck, result)
+    if not body.include_trace:
+        await _cache_set(ck, result)
 
     logger.info(
         "query_completed",
@@ -334,11 +347,14 @@ async def query_stream(body: QueryRequest, request: Request):
             yield f"data: {json.dumps({'type': 'error', 'message': 'Generation failed. Please try again.'})}\n\n"
             return
 
-        # Compute confidence after answer is complete
-        confidence = compute_confidence(body.question, sources, full_answer, body.jurisdiction)
+        # Verify grounding, then compute confidence after the answer is complete.
+        grounding = verify_grounding(full_answer, sources)
+        confidence = compute_confidence(
+            body.question, sources, full_answer, body.jurisdiction, groundedness=grounding["score"]
+        )
         elapsed_ms = int((time.time() - start) * 1000)
 
-        yield f"data: {json.dumps({'type': 'done', 'processing_time_ms': elapsed_ms, 'confidence': confidence})}\n\n"
+        yield f"data: {json.dumps({'type': 'done', 'processing_time_ms': elapsed_ms, 'confidence': confidence, 'grounding': grounding})}\n\n"
 
         logger.info(
             "stream_query_completed",

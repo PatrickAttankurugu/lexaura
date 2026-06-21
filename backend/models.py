@@ -25,6 +25,10 @@ class QueryRequest(BaseModel):
         description="Jurisdiction filter: all, nigeria, ghana, kenya, south_africa, international",
     )
     top_k: int = Field(default=5, ge=1, le=20, description="Number of sources to retrieve")
+    include_trace: bool = Field(
+        default=False,
+        description="When true, include the RAG pipeline trace (query expansion, candidate scores) in the response",
+    )
 
 
 class SourceDocument(BaseModel):
@@ -36,6 +40,10 @@ class SourceDocument(BaseModel):
     year: int
     snippet: str
     relevance_score: float
+    provenance: str = Field(
+        default="official_document",
+        description="Source provenance: 'official_document' (verbatim regulation) or 'synthetic_fallback' (hand-authored summary text)",
+    )
 
 
 class ConfidenceBreakdown(BaseModel):
@@ -46,6 +54,31 @@ class ConfidenceBreakdown(BaseModel):
     jurisdiction_match: float = Field(description="How well sources match requested jurisdiction (0-1)")
     overall: float = Field(description="Overall confidence score (0-1)")
     level: str = Field(description="Human-readable level: high, medium, low")
+    groundedness: float | None = Field(
+        default=None,
+        description="Verified groundedness: fraction of answer claims supported by retrieved sources (0-1)",
+    )
+
+
+class ClaimVerdict(BaseModel):
+    """Verification verdict for a single claim in an answer."""
+
+    claim: str
+    verified: bool
+    similarity: float = Field(description="Best support similarity to a source passage (0-1)")
+    source_index: int | None = Field(default=None, description="Index into the answer's sources list")
+    source_title: str | None = None
+    supporting_span: str | None = Field(default=None, description="The source passage that supports this claim")
+
+
+class GroundingResult(BaseModel):
+    """Faithfulness verification of an answer against its retrieved sources."""
+
+    score: float = Field(description="Overall groundedness (0-1)")
+    level: str = Field(description="high, medium, low")
+    verified_claims: int
+    total_claims: int
+    claims: list[ClaimVerdict] = Field(default_factory=list)
 
 
 class QueryResponse(BaseModel):
@@ -57,8 +90,10 @@ class QueryResponse(BaseModel):
     processing_time_ms: int
     jurisdiction_filter: str
     confidence: ConfidenceBreakdown | None = None
+    grounding: GroundingResult | None = None
     follow_up_questions: list[str] = Field(default_factory=list)
     risk_level: str | None = Field(default=None, description="Risk classification: low, medium, high, critical")
+    trace: dict | None = Field(default=None, description="Optional RAG pipeline trace (when include_trace=true)")
 
 
 class CompareRequest(BaseModel):

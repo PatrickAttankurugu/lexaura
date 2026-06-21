@@ -1,20 +1,20 @@
-"""Gemini API call with streaming support, confidence scoring, and follow-up suggestions."""
+"""Answer generation: LLM orchestration, confidence scoring, and follow-up suggestions.
+
+The concrete LLM lives behind :mod:`backend.generation.llm_provider`. This module
+handles prompt construction, classification heuristics, confidence scoring, and the
+async/streaming plumbing that keeps the FastAPI event loop unblocked.
+"""
 
 import asyncio
 import re
 from collections.abc import AsyncGenerator
 from functools import partial
 
-from google import genai
-from google.genai import types
-
-from backend.config import settings
+from backend.generation.llm_provider import get_provider
 from backend.generation.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, COMPARISON_PROMPT_TEMPLATE
 from backend.utils.logger import get_logger
 
 logger = get_logger("generator")
-
-_client: genai.Client | None = None
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "KYC": [
@@ -72,15 +72,6 @@ RISK_KEYWORDS: dict[str, list[str]] = {
 }
 
 
-def _get_client() -> genai.Client:
-    global _client
-    if _client is None:
-        if not settings.google_api_key:
-            raise RuntimeError("GOOGLE_API_KEY is not set. Add it to your .env file.")
-        _client = genai.Client(api_key=settings.google_api_key)
-    return _client
-
-
 def classify_query(question: str) -> str:
     question_lower = question.lower()
     best_category = "General"
@@ -107,6 +98,7 @@ def compute_confidence(
     sources: list[dict],
     answer: str,
     jurisdiction: str,
+    groundedness: float | None = None,
 ) -> dict:
     scores = [s.get("relevance_score", 0) for s in sources]
     high_relevance_count = sum(1 for s in scores if s > 0.5)
@@ -134,7 +126,14 @@ def compute_confidence(
         matching = sum(1 for s in sources if s.get("country") == target_country)
         jurisdiction_match = matching / max(len(sources), 1)
 
-    overall = (source_coverage * 0.35 + citation_density * 0.35 + jurisdiction_match * 0.3)
+    # Faithfulness is the trust-critical signal. When the grounding pass has
+    # verified the answer's claims against the sources, use that real groundedness
+    # score; otherwise fall back to citation density (presence of citation-shaped
+    # text). The grounded formula weights faithfulness highest.
+    if groundedness is not None:
+        overall = source_coverage * 0.3 + groundedness * 0.4 + jurisdiction_match * 0.3
+    else:
+        overall = source_coverage * 0.35 + citation_density * 0.35 + jurisdiction_match * 0.3
 
     if overall >= 0.7:
         level = "high"
@@ -143,13 +142,16 @@ def compute_confidence(
     else:
         level = "low"
 
-    return {
+    breakdown = {
         "source_coverage": round(source_coverage, 2),
         "citation_density": round(citation_density, 2),
         "jurisdiction_match": round(jurisdiction_match, 2),
         "overall": round(overall, 2),
         "level": level,
     }
+    if groundedness is not None:
+        breakdown["groundedness"] = round(groundedness, 2)
+    return breakdown
 
 
 def generate_follow_ups(question: str, category: str) -> list[str]:
@@ -230,18 +232,8 @@ def _build_prompt(question: str, sources: list[dict], jurisdiction: str) -> str:
     )
 
 
-def _generate_sync(user_prompt: str) -> str:
-    client = _get_client()
-    response = client.models.generate_content(
-        model=settings.llm_model,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            max_output_tokens=settings.max_tokens,
-            temperature=settings.temperature,
-        ),
-    )
-    return response.text
+def _generate_sync(user_prompt: str, system_prompt: str = SYSTEM_PROMPT) -> str:
+    return get_provider().generate(system_prompt, user_prompt)
 
 
 async def generate_answer(
@@ -255,7 +247,7 @@ async def generate_answer(
 async def generate_answer_stream(
     question: str, sources: list[dict], jurisdiction: str = "all"
 ) -> AsyncGenerator[str, None]:
-    client = _get_client()
+    provider = get_provider()
     user_prompt = _build_prompt(question, sources, jurisdiction)
 
     loop = asyncio.get_running_loop()
@@ -263,17 +255,8 @@ async def generate_answer_stream(
 
     def _stream_worker() -> None:
         try:
-            for chunk in client.models.generate_content_stream(
-                model=settings.llm_model,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    max_output_tokens=settings.max_tokens,
-                    temperature=settings.temperature,
-                ),
-            ):
-                if chunk.text:
-                    loop.call_soon_threadsafe(queue.put_nowait, chunk.text)
+            for chunk in provider.generate_stream(SYSTEM_PROMPT, user_prompt):
+                loop.call_soon_threadsafe(queue.put_nowait, chunk)
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
 

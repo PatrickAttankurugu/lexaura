@@ -52,7 +52,8 @@ async def run_ingestion(force: bool = False) -> dict:
     docs_processed = 0
     docs_failed = 0
 
-    # Try loading live regulatory documents
+    # Try loading live regulatory documents. These are verbatim official sources
+    # (Acts, regulations, FATF standards) — tagged provenance "official_document".
     for doc in REGULATORY_DOCS:
         text = await load_document(doc["url"], doc["title"], doc.get("doc_type", "pdf"))
         if text:
@@ -63,6 +64,7 @@ async def run_ingestion(force: bool = False) -> dict:
                 "year": doc["year"],
                 "category": doc["category"],
                 "url": doc["url"],
+                "provenance": "official_document",
             }
             chunks = chunk_document(text, metadata)
             all_chunks.extend(chunks)
@@ -70,7 +72,9 @@ async def run_ingestion(force: bool = False) -> dict:
         else:
             docs_failed += 1
 
-    # Load fallback content (always, to ensure comprehensive coverage)
+    # Load fallback content (always, to ensure comprehensive coverage). This is
+    # hand-authored synthetic regulatory text — tagged provenance "synthetic_fallback"
+    # so the UI can flag it honestly and never pass it off as a verbatim gazette.
     for doc in FALLBACK_DOCUMENTS:
         metadata = {
             "source_title": doc["title"],
@@ -79,6 +83,7 @@ async def run_ingestion(force: bool = False) -> dict:
             "year": doc["year"],
             "category": doc["category"],
             "url": doc.get("url", ""),
+            "provenance": "synthetic_fallback",
         }
         chunks = chunk_document(doc["content"], metadata)
         all_chunks.extend(chunks)

@@ -101,6 +101,46 @@ def test_query_success(mock_retrieve, mock_generate, client):
     assert "processing_time_ms" in data
 
 
+_MOCK_SOURCES = [
+    {
+        "text": "Financial institutions shall verify customer identity before opening an account. The CTR threshold is NGN 5,000,000 per transaction.",
+        "source_title": "CBN Regulations",
+        "regulatory_body": "CBN",
+        "country": "Nigeria",
+        "year": 2022,
+        "category": "KYC",
+        "url": "https://example.com",
+        "provenance": "official_document",
+        "relevance_score": 0.85,
+    }
+]
+
+
+@patch("backend.main.generate_answer", new_callable=AsyncMock,
+       return_value="Financial institutions shall verify customer identity before opening an account.")
+@patch("backend.main.aretrieve", new_callable=AsyncMock, return_value=_MOCK_SOURCES)
+def test_query_includes_grounding(mock_retrieve, mock_generate, client):
+    res = client.post("/api/query", json={"question": "What are KYC requirements?", "jurisdiction": "nigeria"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["grounding"] is not None
+    assert {"score", "level", "verified_claims", "total_claims", "claims"} <= set(data["grounding"])
+    # Confidence now carries the real groundedness signal.
+    assert data["confidence"]["groundedness"] is not None
+
+
+@patch("backend.main.generate_answer", new_callable=AsyncMock, return_value="An answer.")
+@patch("backend.main.aretrieve_traced", new_callable=AsyncMock,
+       return_value=(_MOCK_SOURCES, {"original_query": "q", "expanded_query": "q kyc", "candidates": [], "final_count": 1}))
+def test_query_include_trace(mock_traced, mock_generate, client):
+    res = client.post("/api/query", json={"question": "KYC?", "jurisdiction": "nigeria", "include_trace": True})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["trace"] is not None
+    assert data["trace"]["expanded_query"] == "q kyc"
+    mock_traced.assert_awaited_once()
+
+
 def test_serve_frontend(client):
     res = client.get("/")
     assert res.status_code == 200

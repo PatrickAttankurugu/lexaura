@@ -26,6 +26,11 @@ JURISDICTION_MAP: dict[str, str | None] = {
 
 VALID_JURISDICTIONS = frozenset(JURISDICTION_MAP.keys())
 
+# Hybrid retrieval weights: how much dense vector similarity vs. keyword (BM25-style)
+# score contribute to the first-stage candidate ranking before reranking.
+VECTOR_WEIGHT = 0.7
+KEYWORD_WEIGHT = 0.3
+
 # Regulatory synonym expansion — maps abbreviations and common terms to their
 # full forms so that queries match chunks using different terminology.
 REGULATORY_SYNONYMS: dict[str, list[str]] = {
@@ -135,8 +140,15 @@ def _deduplicate_sources(candidates: list[dict], top_k: int) -> list[dict]:
     return deduped
 
 
-def _retrieve_sync(question: str, jurisdiction: str, top_k: int) -> list[dict]:
-    """Synchronous retrieval logic (run in thread pool)."""
+def _retrieve_sync(
+    question: str, jurisdiction: str, top_k: int, with_trace: bool = False
+) -> list[dict] | tuple[list[dict], dict]:
+    """Synchronous retrieval logic (run in thread pool).
+
+    When ``with_trace`` is set, also returns a trace dict exposing the pipeline
+    internals (expanded query, per-candidate dense/keyword/rerank scores, what was
+    selected) for the "behind the scenes" transparency view.
+    """
     client = get_qdrant_client()
     expanded = expand_query(question)
     query_vector = embed_query(question)
@@ -158,9 +170,6 @@ def _retrieve_sync(question: str, jurisdiction: str, top_k: int) -> list[dict]:
         with_payload=True,
     )
 
-    VECTOR_WEIGHT = 0.7
-    KEYWORD_WEIGHT = 0.3
-
     candidates = []
     for point in results:
         payload = point.payload or {}
@@ -177,21 +186,79 @@ def _retrieve_sync(question: str, jurisdiction: str, top_k: int) -> list[dict]:
                 "year": payload.get("year", 0),
                 "category": payload.get("category", ""),
                 "url": payload.get("url", ""),
+                "provenance": payload.get("provenance", "official_document"),
+                "dense_score": round(point.score, 4),
+                "keyword_score": round(kw_score, 4),
                 "relevance_score": round(combined, 4),
             }
         )
 
     candidates.sort(key=lambda c: c["relevance_score"], reverse=True)
-    retrieved = _deduplicate_sources(candidates, top_k)
+
+    # Stage 2: cross-encoder reranking over the hybrid candidate pool. We rerank a
+    # diversity-capped shortlist (so a single document can't monopolize the pool),
+    # then dedup again to enforce the final per-document limit.
+    from backend.retrieval.reranker import rerank
+
+    shortlist = _deduplicate_sources(candidates, top_k * 3)
+    reranked = rerank(question, shortlist, top_k * 2)
+    retrieved = _deduplicate_sources(reranked, top_k)
 
     logger.info(
         "retrieval_complete",
         question_length=len(question),
         jurisdiction=jurisdiction,
         candidates_fetched=len(results),
+        reranked=len(reranked),
         results_returned=len(retrieved),
     )
+
+    if with_trace:
+        trace = _build_trace(question, expanded, query_tokens, candidates, reranked, retrieved)
+        return retrieved, trace
     return retrieved
+
+
+def _build_trace(
+    question: str,
+    expanded: str,
+    query_tokens: list[str],
+    candidates: list[dict],
+    reranked: list[dict],
+    retrieved: list[dict],
+) -> dict:
+    """Assemble a human-readable trace of the retrieval pipeline."""
+    rerank_by_text = {c["text"]: c.get("rerank_score") for c in reranked}
+    selected_texts = {c["text"] for c in retrieved}
+    expansion_terms = [t for t in expanded.split() if t.lower() not in question.lower()]
+
+    candidate_rows = []
+    for c in candidates[:12]:
+        candidate_rows.append(
+            {
+                "source_title": c["source_title"],
+                "country": c["country"],
+                "provenance": c.get("provenance", "official_document"),
+                "dense_score": c.get("dense_score"),
+                "keyword_score": c.get("keyword_score"),
+                "combined_score": c["relevance_score"],
+                "rerank_score": rerank_by_text.get(c["text"]),
+                "selected": c["text"] in selected_texts,
+                "snippet": c["text"][:160],
+            }
+        )
+
+    return {
+        "original_query": question,
+        "expanded_query": expanded,
+        "expansion_terms": expansion_terms,
+        "query_tokens": query_tokens,
+        "candidates_fetched": len(candidates),
+        "reranked_count": len(reranked),
+        "final_count": len(retrieved),
+        "candidates": candidate_rows,
+        "weights": {"vector": VECTOR_WEIGHT, "keyword": KEYWORD_WEIGHT},
+    }
 
 
 def retrieve(question: str, jurisdiction: str = "all", top_k: int = 5) -> list[dict]:
@@ -204,4 +271,14 @@ async def aretrieve(question: str, jurisdiction: str = "all", top_k: int = 5) ->
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(
         None, partial(_retrieve_sync, question, jurisdiction, top_k)
+    )
+
+
+async def aretrieve_traced(
+    question: str, jurisdiction: str = "all", top_k: int = 5
+) -> tuple[list[dict], dict]:
+    """Retrieve chunks and the pipeline trace in one async pass (no recomputation)."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None, partial(_retrieve_sync, question, jurisdiction, top_k, True)
     )
