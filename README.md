@@ -8,6 +8,19 @@ Available as both a **REST API** (FastAPI) and an **MCP server** (FastMCP) — a
 
 ---
 
+## What's new in 2.0
+
+2.0 makes the AI engineering the headline, with a focus on **trust** — the hardest problem in regulatory RAG.
+
+- **🛡 Faithfulness / citation grounding** — after each answer is generated, every claim is verified against the *retrieved source text*. Each claim is marked **Verified ✓** or **Unverified ⚠** and tied to the exact supporting passage, and the answer gets a real **groundedness score** (not a heuristic that just counts citation-shaped text). Confident hallucination is the core RegTech risk; this is engineered directly against it.
+- **🎯 Two-stage retrieval with cross-encoder reranking** — the bi-encoder retrieves a candidate pool, then a cross-encoder (`ms-marco-MiniLM-L-6-v2`) re-scores it for a measurable relevance boost.
+- **📊 Evaluation harness + published scorecard** — a golden set of African compliance Q&A scored on retrieval recall@k / MRR, groundedness, fact accuracy, and LLM-as-judge quality. See `scripts/evaluate.py` and the in-app **Quality** view (`GET /api/eval/scorecard`).
+- **🔬 RAG transparency ("Behind the scenes")** — a toggle that exposes the live pipeline: query expansion, every candidate with its dense/keyword/rerank scores, and what was selected.
+- **🏷 Honest provenance** — each source is labeled **Official** (verbatim regulation) or **Synthetic** (fallback summary text) so nothing is passed off as a gazette.
+- **🔌 Single LLM commitment** — Google Gemini 2.5 Flash, behind a one-file `LLMProvider` abstraction so the model is swappable without touching the pipeline.
+
+---
+
 ## Covered Jurisdictions
 
 | Flag | Country | Regulatory Bodies |
@@ -23,10 +36,10 @@ Available as both a **REST API** (FastAPI) and an **MCP server** (FastMCP) — a
 ## How It Works
 
 ```
-1. QUERY          2. RETRIEVE              3. GENERATE
-   User asks a       Semantic search          Gemini 2.5 Flash
-   compliance  --->  across regulatory  --->  generates a structured
-   question          documents (Qdrant)       answer with citations
+1. QUERY        2. RETRIEVE         3. RERANK          4. GENERATE        5. VERIFY
+   User asks a     Hybrid search       Cross-encoder      Gemini 2.5 Flash    Each claim checked
+   compliance  --> (dense + BM25,  --> re-scores the  --> writes a cited  --> against the sources;
+   question        synonym expand)     candidates         structured answer    groundedness scored
 ```
 
 ---
@@ -51,7 +64,7 @@ Available as both a **REST API** (FastAPI) and an **MCP server** (FastMCP) — a
                      └──────────────┘
 ```
 
-**Stack:** Python 3.11 / FastAPI / FastMCP / LangChain / Qdrant / Sentence Transformers / Google Gemini 2.5 Flash
+**Stack:** Python 3.11 / FastAPI / FastMCP / LangChain / Qdrant / Sentence Transformers (bi-encoder + cross-encoder reranker) / Google Gemini 2.5 Flash
 
 ---
 
@@ -121,9 +134,22 @@ Add to your `claude_desktop_config.json`:
 |--------|----------|-------------|
 | `POST` | `/api/query` | Q&A with citations (non-streaming) |
 | `POST` | `/api/query/stream` | Q&A with SSE streaming |
+| `POST` | `/api/compare` | Compare a topic across multiple jurisdictions |
 | `GET` | `/api/documents` | List indexed documents |
-| `POST` | `/api/ingest` | Trigger document re-ingestion |
+| `GET` | `/api/eval/scorecard` | Latest evaluation scorecard (quality metrics) |
+| `POST` | `/api/ingest` | Trigger document re-ingestion (admin) |
 | `GET` | `/health` | Health check + stats |
+
+Pass `"include_trace": true` on a query to receive the RAG pipeline trace in the response.
+
+### Evaluation
+
+```bash
+# Requires a populated Qdrant + GOOGLE_API_KEY. Writes eval/scorecard.json + eval/SCORECARD.md
+python scripts/evaluate.py            # full golden set, with LLM judge
+python scripts/evaluate.py --limit 5  # quick smoke run
+python scripts/evaluate.py --no-judge # skip the LLM-as-judge axis
+```
 
 ### Example Query
 

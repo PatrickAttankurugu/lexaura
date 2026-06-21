@@ -312,11 +312,15 @@ async def query_stream(body: QueryRequest, request: Request):
             detail="System is initializing. Please wait a moment and try again.",
         )
 
-    sources = await aretrieve(
-        question=body.question,
-        jurisdiction=body.jurisdiction,
-        top_k=body.top_k,
-    )
+    trace = None
+    if body.include_trace:
+        sources, trace = await aretrieve_traced(
+            question=body.question, jurisdiction=body.jurisdiction, top_k=body.top_k
+        )
+    else:
+        sources = await aretrieve(
+            question=body.question, jurisdiction=body.jurisdiction, top_k=body.top_k
+        )
 
     if not sources:
         raise HTTPException(
@@ -331,7 +335,7 @@ async def query_stream(body: QueryRequest, request: Request):
 
     async def event_generator():
         sources_data = [s.model_dump() for s in _format_sources(sources)]
-        yield f"data: {json.dumps({'type': 'sources', 'sources': sources_data, 'category': category, 'risk_level': risk_level, 'follow_up_questions': follow_ups})}\n\n"
+        yield f"data: {json.dumps({'type': 'sources', 'sources': sources_data, 'category': category, 'risk_level': risk_level, 'follow_up_questions': follow_ups, 'trace': trace})}\n\n"
 
         full_answer = ""
         try:
