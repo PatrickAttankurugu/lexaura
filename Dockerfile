@@ -18,6 +18,7 @@ RUN python -c "from sentence_transformers import SentenceTransformer, CrossEncod
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
 COPY scripts/ ./scripts/
+COPY eval/ ./eval/
 
 # Expose FastAPI
 EXPOSE 8000

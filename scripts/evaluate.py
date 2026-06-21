@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -111,7 +112,7 @@ def _judge(question: str, answer: str, facts: list[str]) -> float | None:
         return None
 
 
-def evaluate(limit: int | None = None, use_judge: bool = True) -> dict:
+def evaluate(limit: int | None = None, use_judge: bool = True, delay: float = 0.0) -> dict:
     golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
     items = golden["items"]
     if limit:
@@ -122,10 +123,19 @@ def evaluate(limit: int | None = None, use_judge: bool = True) -> dict:
         sources = retrieve(item["question"], item.get("jurisdiction", "all"), top_k=settings.top_k)
         recall, rr = _retrieval_metrics(sources, item["expected_source_keywords"])
 
-        answer = _generate(item["question"], sources, item.get("jurisdiction", "all"))
+        # Generation can fail on transient rate limits; degrade gracefully so one
+        # failure doesn't abort the whole evaluation run.
+        try:
+            answer = _generate(item["question"], sources, item.get("jurisdiction", "all"))
+        except Exception as e:
+            logger.error("generation_failed", id=item["id"], error=str(e))
+            answer = ""
         grounding = verify_grounding(answer, sources)
         fact_acc = _fact_accuracy(answer, item.get("expected_facts", []))
-        judge = _judge(item["question"], answer, item.get("expected_facts", [])) if use_judge else None
+        judge = _judge(item["question"], answer, item.get("expected_facts", [])) if (use_judge and answer) else None
+
+        if delay:
+            time.sleep(delay)
 
         row = {
             "id": item["id"],
@@ -213,11 +223,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the LEXAURA evaluation harness.")
     parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N questions.")
     parser.add_argument("--no-judge", action="store_true", help="Skip the LLM-as-judge quality axis.")
+    parser.add_argument("--delay", type=float, default=0.0, help="Seconds to pause between questions (helps with API rate limits).")
     args = parser.parse_args()
 
     setup_logging()
     logger.info("evaluation_started", limit=args.limit, judge=not args.no_judge)
-    scorecard = evaluate(limit=args.limit, use_judge=not args.no_judge)
+    scorecard = evaluate(limit=args.limit, use_judge=not args.no_judge, delay=args.delay)
     write_scorecard(scorecard)
 
     s = scorecard["summary"]
