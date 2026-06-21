@@ -1,0 +1,246 @@
+{
+  "description": "LEXAURA golden evaluation set — African financial-compliance Q&A with expected retrieval targets and answer facts. Used by scripts/evaluate.py to score retrieval (recall@k, MRR), groundedness, citation/fact accuracy, and LLM-as-judge answer quality.",
+  "version": "2.0",
+  "items": [
+    {
+      "id": "ng-kyc-01",
+      "question": "What are the CBN customer due diligence requirements for opening a corporate bank account in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "expected_source_keywords": ["CBN", "Due Diligence"],
+      "expected_facts": ["beneficial owner", "identity", "CAC"]
+    },
+    {
+      "id": "ng-ctr-02",
+      "question": "What is the currency transaction reporting threshold for individuals in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "Reporting",
+      "expected_source_keywords": ["CBN", "NFIU"],
+      "expected_facts": ["5,000,000", "NGN"]
+    },
+    {
+      "id": "ng-str-03",
+      "question": "How quickly must a suspicious transaction report be filed with the NFIU in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "Reporting",
+      "expected_source_keywords": ["NFIU", "CBN"],
+      "expected_facts": ["suspicious", "report", "NFIU"]
+    },
+    {
+      "id": "ng-pep-04",
+      "question": "What enhanced due diligence measures apply to politically exposed persons in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "expected_source_keywords": ["PEP", "CBN"],
+      "expected_facts": ["senior management", "source of wealth", "enhanced"]
+    },
+    {
+      "id": "ng-penalty-05",
+      "question": "What penalties can the CBN impose on Nigerian banks for AML compliance failures?",
+      "jurisdiction": "nigeria",
+      "category": "Penalties",
+      "expected_source_keywords": ["BOFIA", "CBN"],
+      "expected_facts": ["penalty", "fine"]
+    },
+    {
+      "id": "ng-bvn-06",
+      "question": "Is a Bank Verification Number required for customer identification in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "expected_source_keywords": ["CBN"],
+      "expected_facts": ["BVN", "verification"]
+    },
+    {
+      "id": "ng-mla-07",
+      "question": "What does the Money Laundering (Prevention and Prohibition) Act 2022 criminalise in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "AML",
+      "expected_source_keywords": ["Money Laundering", "2022"],
+      "expected_facts": ["money laundering", "proceeds"]
+    },
+    {
+      "id": "gh-str-08",
+      "question": "What is the threshold and timeframe for filing a suspicious transaction report in Ghana?",
+      "jurisdiction": "ghana",
+      "category": "Reporting",
+      "expected_source_keywords": ["Ghana", "FIC"],
+      "expected_facts": ["suspicious", "FIC"]
+    },
+    {
+      "id": "gh-aml-09",
+      "question": "What are the key obligations under Ghana's Anti-Money Laundering Act 2020 (Act 1044)?",
+      "jurisdiction": "ghana",
+      "category": "AML",
+      "expected_source_keywords": ["Act 1044", "Ghana"],
+      "expected_facts": ["money laundering", "accountable institution"]
+    },
+    {
+      "id": "gh-bo-10",
+      "question": "How does the Bank of Ghana define beneficial ownership for KYC purposes?",
+      "jurisdiction": "ghana",
+      "category": "KYC",
+      "expected_source_keywords": ["Bank of Ghana", "Ghana"],
+      "expected_facts": ["beneficial owner", "natural person"]
+    },
+    {
+      "id": "gh-fic-11",
+      "question": "What are the functions of Ghana's Financial Intelligence Centre?",
+      "jurisdiction": "ghana",
+      "category": "Reporting",
+      "expected_source_keywords": ["FIC", "Ghana"],
+      "expected_facts": ["financial intelligence", "report"]
+    },
+    {
+      "id": "gh-cdd-12",
+      "question": "What customer due diligence does the Bank of Ghana AML/CFT Guideline require?",
+      "jurisdiction": "ghana",
+      "category": "KYC",
+      "expected_source_keywords": ["Bank of Ghana"],
+      "expected_facts": ["due diligence", "identification"]
+    },
+    {
+      "id": "ke-pocamla-13",
+      "question": "What obligations does Kenya's Proceeds of Crime and Anti-Money Laundering Act impose on reporting institutions?",
+      "jurisdiction": "kenya",
+      "category": "AML",
+      "expected_source_keywords": ["POCAMLA", "Kenya"],
+      "expected_facts": ["reporting institution", "money laundering"]
+    },
+    {
+      "id": "ke-risk-14",
+      "question": "What does the Central Bank of Kenya expect in a bank's ML/TF risk assessment?",
+      "jurisdiction": "kenya",
+      "category": "AML",
+      "expected_source_keywords": ["CBK", "Kenya"],
+      "expected_facts": ["risk assessment", "risk"]
+    },
+    {
+      "id": "ke-eval-15",
+      "question": "What were the key findings of Kenya's most recent ESAAMLG mutual evaluation?",
+      "jurisdiction": "kenya",
+      "category": "AML",
+      "expected_source_keywords": ["ESAAMLG", "Kenya"],
+      "expected_facts": ["evaluation", "compliance"]
+    },
+    {
+      "id": "za-fica-16",
+      "question": "What customer due diligence obligations does South Africa's FIC Act impose on accountable institutions?",
+      "jurisdiction": "south_africa",
+      "category": "KYC",
+      "expected_source_keywords": ["FIC", "Financial Intelligence Centre"],
+      "expected_facts": ["accountable institution", "due diligence"]
+    },
+    {
+      "id": "za-str-17",
+      "question": "When must a suspicious and unusual transaction report be filed under South Africa's FIC Act?",
+      "jurisdiction": "south_africa",
+      "category": "Reporting",
+      "expected_source_keywords": ["FIC", "Suspicious"],
+      "expected_facts": ["suspicious", "report"]
+    },
+    {
+      "id": "za-rmcp-18",
+      "question": "What must a Risk Management and Compliance Programme contain under South African FIC guidance?",
+      "jurisdiction": "south_africa",
+      "category": "AML",
+      "expected_source_keywords": ["FIC", "Compliance Programme"],
+      "expected_facts": ["risk management", "compliance programme"]
+    },
+    {
+      "id": "intl-fatf-r10-19",
+      "question": "What does FATF Recommendation 10 require regarding customer due diligence?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "expected_source_keywords": ["FATF", "Recommendations"],
+      "expected_facts": ["customer due diligence", "identify"]
+    },
+    {
+      "id": "intl-fatf-r20-20",
+      "question": "What does FATF Recommendation 20 say about reporting of suspicious transactions?",
+      "jurisdiction": "international",
+      "category": "Reporting",
+      "expected_source_keywords": ["FATF"],
+      "expected_facts": ["suspicious", "report", "financial intelligence"]
+    },
+    {
+      "id": "intl-greylist-21",
+      "question": "What are the compliance implications when a country is placed on the FATF greylist?",
+      "jurisdiction": "international",
+      "category": "AML",
+      "expected_source_keywords": ["FATF"],
+      "expected_facts": ["increased monitoring", "enhanced"]
+    },
+    {
+      "id": "intl-vasp-22",
+      "question": "How does FATF expect virtual asset service providers to be regulated?",
+      "jurisdiction": "international",
+      "category": "Digital Identity",
+      "expected_source_keywords": ["FATF", "Virtual Asset"],
+      "expected_facts": ["virtual asset", "travel rule"]
+    },
+    {
+      "id": "intl-bo-23",
+      "question": "What does FATF guidance require for beneficial ownership transparency of legal persons?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "expected_source_keywords": ["FATF", "Beneficial Ownership"],
+      "expected_facts": ["beneficial owner", "legal person"]
+    },
+    {
+      "id": "intl-digid-24",
+      "question": "What does FATF guidance say about using digital identity for customer onboarding?",
+      "jurisdiction": "international",
+      "category": "Digital Identity",
+      "expected_source_keywords": ["FATF", "Digital Identity"],
+      "expected_facts": ["digital identity", "assurance"]
+    },
+    {
+      "id": "mm-tiers-25",
+      "question": "What are the KYC tiers for mobile money operators in Africa?",
+      "jurisdiction": "all",
+      "category": "Digital Identity",
+      "expected_source_keywords": ["Mobile Money"],
+      "expected_facts": ["tier", "limit"]
+    },
+    {
+      "id": "sanctions-26",
+      "question": "How frequently should African financial institutions screen customers against sanctions lists?",
+      "jurisdiction": "all",
+      "category": "Sanctions",
+      "expected_source_keywords": ["Sanctions"],
+      "expected_facts": ["screening", "sanctions"]
+    },
+    {
+      "id": "compare-str-27",
+      "question": "How do suspicious transaction reporting requirements differ between Nigeria and Ghana?",
+      "jurisdiction": "all",
+      "category": "Reporting",
+      "expected_source_keywords": ["NFIU", "FIC"],
+      "expected_facts": ["suspicious", "report"]
+    },
+    {
+      "id": "tz-aml-28",
+      "question": "What are the core obligations under Tanzania's Anti-Money Laundering Act?",
+      "jurisdiction": "all",
+      "category": "AML",
+      "expected_source_keywords": ["Tanzania"],
+      "expected_facts": ["money laundering", "report"]
+    },
+    {
+      "id": "ecowas-29",
+      "question": "What does the ECOWAS AML/CFT framework require of member states?",
+      "jurisdiction": "all",
+      "category": "AML",
+      "expected_source_keywords": ["ECOWAS"],
+      "expected_facts": ["member state", "money laundering"]
+    },
+    {
+      "id": "ng-tipping-30",
+      "question": "Is tipping off a customer about a suspicious transaction report prohibited in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "Reporting",
+      "expected_source_keywords": ["NFIU", "CBN", "Money Laundering"],
+      "expected_facts": ["tipping off", "prohibited"]
+    }
+  ]
+}

@@ -487,6 +487,24 @@ async def list_documents():
         return []
 
 
+@app.get("/api/eval/scorecard")
+async def eval_scorecard():
+    """Serve the latest evaluation scorecard produced by scripts/evaluate.py.
+
+    Returns the published quality metrics (retrieval recall@k, MRR, groundedness,
+    fact accuracy, LLM-judge quality). Returns a friendly status if no scorecard
+    has been generated yet.
+    """
+    scorecard_path = Path(__file__).parent.parent / "eval" / "scorecard.json"
+    if not scorecard_path.exists():
+        return {"status": "unavailable", "message": "No evaluation scorecard has been generated yet."}
+    try:
+        return json.loads(scorecard_path.read_text(encoding="utf-8"))
+    except Exception as e:
+        logger.error("scorecard_read_failed", error=str(e))
+        return {"status": "error", "message": "Could not read the scorecard."}
+
+
 @app.post("/api/ingest")
 @limiter.limit(settings.rate_limit_admin)
 async def trigger_ingest(request: Request, x_api_key: str | None = Header(default=None)):
