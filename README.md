@@ -148,8 +148,16 @@ Pass `"include_trace": true` on a query to receive the RAG pipeline trace in the
 # Requires a populated Qdrant + GOOGLE_API_KEY. Writes eval/scorecard.json + eval/SCORECARD.md
 python scripts/evaluate.py            # full golden set, with LLM judge
 python scripts/evaluate.py --limit 5  # quick smoke run
-python scripts/evaluate.py --no-judge # skip the LLM-as-judge axis
+python scripts/evaluate.py --no-judge # skip the LLM-as-judge axis (fewer LLM calls)
 ```
+
+> **Free-tier note.** Google's free Gemini tier caps generation at **20 requests per day per
+> model**. Retrieval metrics (recall@k, MRR) need no LLM and cover the full golden set; the
+> generation-dependent axes (groundedness, fact accuracy, LLM-judge) require one+ call per question,
+> so a full 30-question judged run needs a **paid key** or must be split across days. To produce a
+> real scorecard within the free budget, run `python scripts/evaluate.py --limit 15 --no-judge`.
+> The same daily cap applies to the live demo — a paid `GOOGLE_API_KEY` (or routing the
+> `LLMProvider` to another backend) removes it.
 
 ### Example Query
 
