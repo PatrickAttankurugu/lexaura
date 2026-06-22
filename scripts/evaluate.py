@@ -80,12 +80,37 @@ def _retrieval_metrics(sources: list[dict], expected_keywords: list[str]) -> tup
     return recall, rr
 
 
+def _normalize(text: str) -> str:
+    """Lowercase and strip thousands separators so '5,000,000' matches '5000000'."""
+    return text.lower().replace(",", "")
+
+
 def _fact_accuracy(answer: str, facts: list[str]) -> float:
     if not facts:
         return 1.0
-    a = answer.lower()
-    hits = sum(1 for f in facts if f.lower() in a)
+    a = _normalize(answer)
+    hits = sum(1 for f in facts if _normalize(f) in a)
     return hits / len(facts)
+
+
+def _is_rate_limit(err: Exception) -> bool:
+    msg = str(err).lower()
+    return "429" in msg or "resource_exhausted" in msg or "quota" in msg or "rate" in msg
+
+
+def _call_with_retry(fn, *args, attempts: int = 4, backoff: float = 20.0):
+    """Call an LLM function, backing off on rate-limit errors so a transient 429
+    doesn't zero out an evaluation item."""
+    for i in range(attempts):
+        try:
+            return fn(*args)
+        except Exception as e:  # noqa: BLE001
+            if _is_rate_limit(e) and i < attempts - 1:
+                wait = backoff * (i + 1)
+                logger.info("rate_limited_backing_off", wait_s=wait, attempt=i + 1)
+                time.sleep(wait)
+                continue
+            raise
 
 
 def _generate(question: str, sources: list[dict], jurisdiction: str) -> str:
@@ -93,14 +118,14 @@ def _generate(question: str, sources: list[dict], jurisdiction: str) -> str:
     prompt = USER_PROMPT_TEMPLATE.format(
         question=question, jurisdiction=jurisdiction, context=context
     )
-    return get_provider().generate(SYSTEM_PROMPT, prompt)
+    return _call_with_retry(get_provider().generate, SYSTEM_PROMPT, prompt)
 
 
 def _judge(question: str, answer: str, facts: list[str]) -> float | None:
     """LLM-as-judge quality rating, normalized to 0-1. None if it can't be parsed."""
     try:
         prompt = JUDGE_PROMPT.format(question=question, facts="; ".join(facts), answer=answer)
-        raw = get_provider().generate("You are a strict evaluation judge.", prompt).strip()
+        raw = _call_with_retry(get_provider().generate, "You are a strict evaluation judge.", prompt).strip()
         for ch in raw:
             if ch.isdigit():
                 score = int(ch)
