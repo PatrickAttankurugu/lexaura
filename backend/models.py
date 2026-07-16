@@ -29,6 +29,10 @@ class QueryRequest(BaseModel):
         default=False,
         description="When true, include the RAG pipeline trace (query expansion, candidate scores) in the response",
     )
+    include_full_context: bool = Field(
+        default=False,
+        description="When true, include the complete untruncated retrieved chunk text on each source",
+    )
 
 
 class SourceDocument(BaseModel):
@@ -43,6 +47,10 @@ class SourceDocument(BaseModel):
     provenance: str = Field(
         default="official_document",
         description="Source provenance: 'official_document' (verbatim regulation) or 'synthetic_fallback' (hand-authored summary text)",
+    )
+    full_text: str | None = Field(
+        default=None,
+        description="Complete untruncated retrieved chunk text (only set when include_full_context=true)",
     )
 
 

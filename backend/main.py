@@ -146,8 +146,12 @@ if frontend_dir.exists():
     app.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
 
 
-def _format_sources(sources: list[dict]) -> list[SourceDocument]:
-    """Format retrieved sources into response models."""
+def _format_sources(sources: list[dict], include_full_context: bool = False) -> list[SourceDocument]:
+    """Format retrieved sources into response models.
+
+    When ``include_full_context`` is set, each source also carries the complete
+    untruncated chunk text in ``full_text`` (opt-in, for external eval harnesses).
+    """
     return [
         SourceDocument(
             title=s["source_title"],
@@ -157,6 +161,7 @@ def _format_sources(sources: list[dict]) -> list[SourceDocument]:
             snippet=s["text"][:150],
             relevance_score=s["relevance_score"],
             provenance=s.get("provenance", "official_document"),
+            full_text=s["text"] if include_full_context else None,
         )
         for s in sources
     ]
@@ -218,9 +223,11 @@ async def query(body: QueryRequest, request: Request):
 
     start = time.time()
 
-    # Check cache (bypassed for trace requests, which must run the live pipeline)
+    # Check cache (bypassed for trace and full-context requests, which must run
+    # the live pipeline rather than serve a cached response missing that data)
     ck = _cache_key(body.question, body.jurisdiction)
-    if not body.include_trace:
+    bypass_cache = body.include_trace or body.include_full_context
+    if not bypass_cache:
         cached = await _cache_get(ck)
         if cached:
             logger.info("cache_hit", question=body.question[:80])
@@ -273,7 +280,7 @@ async def query(body: QueryRequest, request: Request):
 
     result = {
         "answer": answer,
-        "sources": [s.model_dump() for s in _format_sources(sources)],
+        "sources": [s.model_dump() for s in _format_sources(sources, body.include_full_context)],
         "category": category,
         "processing_time_ms": elapsed_ms,
         "jurisdiction_filter": body.jurisdiction,
@@ -283,7 +290,7 @@ async def query(body: QueryRequest, request: Request):
         "risk_level": risk_level,
         "trace": trace,
     }
-    if not body.include_trace:
+    if not bypass_cache:
         await _cache_set(ck, result)
 
     logger.info(
