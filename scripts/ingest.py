@@ -1,4 +1,4 @@
-"""Standalone ingestion script — run to populate Qdrant with regulatory data."""
+"""Standalone ingestion script - run to populate Qdrant with regulatory data."""
 
 import asyncio
 import sys
@@ -16,7 +16,7 @@ async def main() -> None:
     setup_logging()
     force = "--force" in sys.argv
     if force:
-        print("Force re-ingestion enabled — will overwrite existing data.")
+        print("Force re-ingestion enabled - will overwrite existing data.")
 
     print("Starting LEXAURA document ingestion pipeline...")
     stats = await run_ingestion(force=force)
@@ -28,7 +28,7 @@ async def main() -> None:
     if stats.get("status") == "completed":
         print(f"\nIndexed {stats['chunks_indexed']} chunks from {stats['documents_processed']} documents")
     elif stats.get("status") == "skipped":
-        print(f"\nSkipped — collection already has {stats['existing_points']} points. Use --force to re-ingest.")
+        print(f"\nSkipped - collection already has {stats['existing_points']} points. Use --force to re-ingest.")
     else:
         print("\nIngestion encountered errors. Check logs for details.")
 

@@ -8,9 +8,9 @@ Sources are organized by jurisdiction and prioritized by authority level:
 5. Regional body reports (GIABA, ESAAMLG)
 
 URL Strategy:
-- CBN (Nigeria): Blocks automated downloads — stored as local PDFs with OCR text
-- FATF: Blocks cloud IPs — stored as local PDFs
-- Kenya FRC: SSL certificate issues — loader handles with verify=False
+- CBN (Nigeria): Blocks automated downloads - stored as local PDFs with OCR text
+- FATF: Blocks cloud IPs - stored as local PDFs
+- Kenya FRC: SSL certificate issues - loader handles with verify=False
 - Ghana BoG, South Africa FIC: Stable WordPress URLs, downloaded at runtime
 - All local PDFs stored in backend/data/pdfs/
 
@@ -34,7 +34,7 @@ class RegulatoryDoc(TypedDict):
 
 REGULATORY_DOCS: list[RegulatoryDoc] = [
     # ═══════════════════════════════════════════════════════════════════════
-    # INTERNATIONAL — FATF (stored locally, FATF blocks automated access)
+    # INTERNATIONAL - FATF (stored locally, FATF blocks automated access)
     # ═══════════════════════════════════════════════════════════════════════
     {
         "title": "FATF 40 Recommendations (Updated October 2025)",
@@ -82,8 +82,8 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     # ═══════════════════════════════════════════════════════════════════════
-    # NIGERIA — Primary legislation & CBN regulations
-    # CBN blocks all automated access (403) — local PDFs + OCR for scanned
+    # NIGERIA - Primary legislation & CBN regulations
+    # CBN blocks all automated access (403) - local PDFs + OCR for scanned
     # ═══════════════════════════════════════════════════════════════════════
     #
     # --- Primary Legislation ---
@@ -135,8 +135,8 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     # ═══════════════════════════════════════════════════════════════════════
-    # GHANA — Parliament, Bank of Ghana, Financial Intelligence Centre
-    # BoG uses stable WordPress URLs — downloaded at runtime
+    # GHANA - Parliament, Bank of Ghana, Financial Intelligence Centre
+    # BoG uses stable WordPress URLs - downloaded at runtime
     # ═══════════════════════════════════════════════════════════════════════
     #
     # --- Primary Legislation ---
@@ -179,8 +179,8 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     # ═══════════════════════════════════════════════════════════════════════
-    # KENYA — Parliament, CBK, Financial Reporting Centre
-    # Kenya FRC has SSL cert issues — loader handles with verify=False
+    # KENYA - Parliament, CBK, Financial Reporting Centre
+    # Kenya FRC has SSL cert issues - loader handles with verify=False
     # Kenya is on the FATF grey list (as of Feb 2026)
     # ═══════════════════════════════════════════════════════════════════════
     #
@@ -206,8 +206,8 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     # ═══════════════════════════════════════════════════════════════════════
-    # SOUTH AFRICA — FIC, SARB Prudential Authority
-    # FIC uses stable WordPress URLs — downloaded at runtime
+    # SOUTH AFRICA - FIC, SARB Prudential Authority
+    # FIC uses stable WordPress URLs - downloaded at runtime
     # South Africa removed from FATF grey list October 2025
     # ═══════════════════════════════════════════════════════════════════════
     #
@@ -233,7 +233,7 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
     #
     # --- FIC Guidance Notes ---
     {
-        "title": "FIC Guidance Note 4B — Suspicious and Unusual Transaction Reporting",
+        "title": "FIC Guidance Note 4B - Suspicious and Unusual Transaction Reporting",
         "country": "South Africa",
         "body": "Financial Intelligence Centre",
         "url": "https://www.fic.gov.za/wp-content/uploads/2023/09/2019.03-Guidance-Guidance-Note-4B-STRs.pdf",
@@ -251,7 +251,7 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     {
-        "title": "FIC Guidance Note 7A — Risk Management and Compliance Programme (2025)",
+        "title": "FIC Guidance Note 7A - Risk Management and Compliance Programme (2025)",
         "country": "South Africa",
         "body": "Financial Intelligence Centre",
         "url": "https://www.fic.gov.za/wp-content/uploads/2025/02/2025.2-GN-implementation-of-fic-act.pdf",
@@ -262,7 +262,7 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
     #
     # --- SARB Prudential Authority ---
     {
-        "title": "SARB Prudential Authority AML/CFT/CPF Communication 1 of 2025 — Banks",
+        "title": "SARB Prudential Authority AML/CFT/CPF Communication 1 of 2025 - Banks",
         "country": "South Africa",
         "body": "South African Reserve Bank",
         "url": "https://www.resbank.co.za/content/dam/sarb/publications/prudential-authority/pa-public-awareness/financial-sector-awareness/2025/AML_CFT_CPF%20Communication%201%20of%202025%20-%20Banks.pdf",
@@ -271,12 +271,12 @@ REGULATORY_DOCS: list[RegulatoryDoc] = [
         "doc_type": "pdf",
     },
     # ═══════════════════════════════════════════════════════════════════════
-    # REGIONAL — FATF-Style Regional Bodies (FSRBs)
-    # These provide Mutual Evaluation Reports — the gold standard for
+    # REGIONAL - FATF-Style Regional Bodies (FSRBs)
+    # These provide Mutual Evaluation Reports - the gold standard for
     # assessing a country's AML/CFT compliance
     # ═══════════════════════════════════════════════════════════════════════
     {
-        "title": "ESAAMLG Mutual Evaluation Report — Kenya (September 2022)",
+        "title": "ESAAMLG Mutual Evaluation Report - Kenya (September 2022)",
         "country": "Kenya",
         "body": "ESAAMLG",
         "url": "https://www.esaamlg.org/reports/MER%20of%20Kenya-%20September%202022.pdf",

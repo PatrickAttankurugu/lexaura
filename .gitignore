@@ -37,3 +37,9 @@ qdrant_storage/
 *.log
 
 .vercel
+
+# Local embedded Qdrant store and virtualenv
+.qdrant_local/
+.ruff_cache/
+.pytest_cache/
+.playwright-mcp/

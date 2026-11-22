@@ -1,4 +1,4 @@
-"""Pydantic request/response models for the API."""
+"""Pydantic request and response models for the API."""
 
 from enum import Enum
 
@@ -24,47 +24,48 @@ class QueryRequest(BaseModel):
         default="all",
         description="Jurisdiction filter: all, nigeria, ghana, kenya, south_africa, international",
     )
-    top_k: int = Field(default=5, ge=1, le=20, description="Number of sources to retrieve")
+    top_k: int = Field(default=5, ge=1, le=20, description="Number of passages to retrieve")
     include_trace: bool = Field(
         default=False,
-        description="When true, include the RAG pipeline trace (query expansion, candidate scores) in the response",
+        description="Include the retrieval trace (fusion ranks, rerank scores, timings)",
     )
     include_full_context: bool = Field(
         default=False,
-        description="When true, include the complete untruncated retrieved chunk text on each source",
+        description="Include the complete retrieved passage text on each source",
     )
 
 
 class SourceDocument(BaseModel):
-    """A retrieved source document with metadata."""
+    """A retrieved passage with its metadata. Its position in the list is its citation number."""
 
     title: str
     body: str
     country: str
     year: int
     snippet: str
-    relevance_score: float
+    relevance_score: float = Field(description="Cross-encoder relevance (0-1) when reranked, else fused rank score")
     provenance: str = Field(
         default="official_document",
-        description="Source provenance: 'official_document' (verbatim regulation) or 'synthetic_fallback' (hand-authored summary text)",
+        description="'official_document' (verbatim regulation) or 'synthetic_fallback' (hand-written summary)",
     )
+    page: int | None = Field(default=None, description="Page of the source PDF the passage starts on")
+    section: str | None = Field(default=None, description="Nearest structural heading above the passage")
+    url: str | None = Field(default=None, description="Public URL of the source document, when it has one")
     full_text: str | None = Field(
-        default=None,
-        description="Complete untruncated retrieved chunk text (only set when include_full_context=true)",
+        default=None, description="Complete passage text (only when include_full_context=true)"
     )
 
 
 class ConfidenceBreakdown(BaseModel):
     """Confidence scoring breakdown for answer quality."""
 
-    source_coverage: float = Field(description="How well sources cover the question (0-1)")
-    citation_density: float = Field(description="Density of specific regulatory citations in the answer (0-1)")
-    jurisdiction_match: float = Field(description="How well sources match requested jurisdiction (0-1)")
+    source_coverage: float = Field(description="Mean relevance of the three best passages (0-1)")
+    citation_density: float = Field(description="Density of inline citations in the answer (0-1)")
+    jurisdiction_match: float = Field(description="Share of passages from the requested jurisdiction (0-1)")
     overall: float = Field(description="Overall confidence score (0-1)")
-    level: str = Field(description="Human-readable level: high, medium, low")
+    level: str = Field(description="high, medium or low")
     groundedness: float | None = Field(
-        default=None,
-        description="Verified groundedness: fraction of answer claims supported by retrieved sources (0-1)",
+        default=None, description="Weighted share of answer claims supported by the passages (0-1)"
     )
 
 
@@ -72,36 +73,77 @@ class ClaimVerdict(BaseModel):
     """Verification verdict for a single claim in an answer."""
 
     claim: str
+    status: str = Field(default="unsupported", description="supported, partial or unsupported")
     verified: bool
     similarity: float = Field(description="Best support similarity to a source passage (0-1)")
-    source_index: int | None = Field(default=None, description="Index into the answer's sources list")
+    source_index: int | None = Field(default=None, description="Zero-based index into the sources list")
     source_title: str | None = None
-    supporting_span: str | None = Field(default=None, description="The source passage that supports this claim")
+    supporting_span: str | None = Field(default=None, description="The source text that supports this claim")
+    citations: list[int] = Field(default_factory=list, description="Passage numbers the claim cites (1-based)")
+    citation_supported: bool | None = Field(
+        default=None, description="Whether a cited passage supports the claim (None when uncited)"
+    )
+    missing_figures: list[str] = Field(
+        default_factory=list, description="Amounts, limits or section numbers not found in any passage"
+    )
 
 
 class GroundingResult(BaseModel):
-    """Faithfulness verification of an answer against its retrieved sources."""
+    """Faithfulness verification of an answer against its retrieved passages."""
 
     score: float = Field(description="Overall groundedness (0-1)")
-    level: str = Field(description="high, medium, low")
+    level: str = Field(description="high, medium or low")
     verified_claims: int
+    partial_claims: int = 0
+    unsupported_claims: int = 0
     total_claims: int
+    abstentions: int = Field(default=0, description="Sentences where the answer says the passages do not cover something")
+    citation_coverage: float | None = Field(default=None, description="Share of claims carrying a citation")
+    citation_precision: float | None = Field(
+        default=None, description="Of cited claims, the share whose cited passage supports them"
+    )
     claims: list[ClaimVerdict] = Field(default_factory=list)
+
+
+class CitationSummary(BaseModel):
+    """How the answer used its inline citations."""
+
+    total_markers: int = 0
+    cited_sources: list[int] = Field(default_factory=list)
+    invalid_citations: list[int] = Field(default_factory=list, description="Cited numbers that match no passage")
+    uncited_sources: list[int] = Field(default_factory=list)
+
+
+class Usage(BaseModel):
+    """LLM token usage for one answer."""
+
+    model: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class QueryResponse(BaseModel):
     """Response model for regulatory Q&A queries."""
 
     answer: str
+    answer_mode: str = Field(
+        default="generated",
+        description="generated (LLM), extractive (LLM unavailable, passages quoted) or abstained (nothing relevant found)",
+    )
+    notice: str | None = Field(default=None, description="Why the answer is not a normal generated one, if so")
     sources: list[SourceDocument]
     category: str
     processing_time_ms: int
     jurisdiction_filter: str
     confidence: ConfidenceBreakdown | None = None
     grounding: GroundingResult | None = None
+    citations: CitationSummary | None = None
     follow_up_questions: list[str] = Field(default_factory=list)
-    risk_level: str | None = Field(default=None, description="Risk classification: low, medium, high, critical")
-    trace: dict | None = Field(default=None, description="Optional RAG pipeline trace (when include_trace=true)")
+    risk_level: str | None = Field(default=None, description="Keyword risk label: low, medium, high, critical")
+    timings_ms: dict[str, int] = Field(default_factory=dict, description="Per-stage latency")
+    usage: Usage | None = None
+    cached: bool = False
+    trace: dict | None = Field(default=None, description="Retrieval trace (when include_trace=true)")
 
 
 class CompareRequest(BaseModel):
@@ -109,32 +151,24 @@ class CompareRequest(BaseModel):
 
     topic: str = Field(..., min_length=1, max_length=500, description="The regulatory topic to compare")
     jurisdictions: list[str] = Field(
-        ...,
-        min_length=2,
-        max_length=5,
-        description="List of jurisdictions to compare",
+        ..., min_length=2, max_length=5, description="Jurisdictions to compare"
     )
-    top_k: int = Field(default=3, ge=1, le=10, description="Sources per jurisdiction")
-
-
-class JurisdictionComparison(BaseModel):
-    """Comparison data for a single jurisdiction."""
-
-    jurisdiction: str
-    summary: str
-    key_requirements: list[str]
-    thresholds: dict[str, str] = Field(default_factory=dict)
-    sources: list[SourceDocument]
+    top_k: int = Field(default=3, ge=1, le=10, description="Passages per jurisdiction")
 
 
 class CompareResponse(BaseModel):
     """Response model for multi-jurisdiction comparison."""
 
     topic: str
-    comparisons: list[JurisdictionComparison]
-    synthesis: str = Field(description="Overall analysis highlighting key differences and similarities")
+    jurisdictions: list[str]
+    synthesis: str = Field(description="The comparison, with [n] citations into the sources list")
+    sources: list[SourceDocument] = Field(description="All passages, in citation order")
+    sources_by_jurisdiction: dict[str, int] = Field(description="How many passages each jurisdiction contributed")
+    grounding: GroundingResult | None = None
+    citations: CitationSummary | None = None
     processing_time_ms: int
     risk_level: str | None = None
+    usage: Usage | None = None
 
 
 class DocumentInfo(BaseModel):
@@ -146,13 +180,31 @@ class DocumentInfo(BaseModel):
     category: str
     year: int
     chunk_count: int
+    provenance: str = "official_document"
+    url: str | None = None
+
+
+class CorpusResponse(BaseModel):
+    """The indexed corpus."""
+
+    documents: int
+    chunks: int
+    official_documents: int
+    synthetic_documents: int
+    items: list[DocumentInfo]
 
 
 class HealthResponse(BaseModel):
     """Health check response."""
 
-    status: str
+    status: str = Field(description="ok, initializing or degraded")
     documents_indexed: int
+    chunks_indexed: int
     model: str
+    llm_configured: bool
     vector_db: str
+    vector_db_mode: str
     environment: str
+    version: str
+    ingestion_error: str | None = None
+    pipeline: dict = Field(default_factory=dict)

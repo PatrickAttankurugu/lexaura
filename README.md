@@ -1,222 +1,271 @@
 # LEXAURA
 
-**African Regulatory Intelligence, Powered by AI**
+**Grounded answers on African financial regulation, checked against the source.**
 
-LEXAURA is an AI-powered regulatory intelligence platform for African financial institutions. Compliance officers can ask questions in natural language and receive instant, cited answers about African financial regulations.
+Ask a compliance question about Nigerian, Ghanaian, Kenyan or South African rules, or the FATF
+standards. LEXAURA retrieves the relevant passages from Acts, central bank regulations and FATF
+guidance, writes an answer in which every factual sentence cites a passage, and then verifies each
+claim against the text it cited. If the corpus does not cover the question, it says so and does not
+answer.
 
-Available as both a **REST API** (FastAPI) and an **MCP server** (FastMCP) — any MCP-compatible client (Claude Desktop, Cursor, etc.) can query African regulations as a tool.
+[![CI](https://github.com/PatrickAttankurugu/lexaura/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickAttankurugu/lexaura/actions/workflows/ci.yml)
 
----
+Demo: <https://lexaura.vercel.app>. When no backend is reachable the site replays recorded real
+answers, with their sources, claim checks and retrieval traces.
 
-## What's new in 2.0
+## Why this project exists
 
-2.0 makes the AI engineering the headline, with a focus on **trust** — the hardest problem in regulatory RAG.
+A retrieval-augmented answer about regulation can read as authoritative while stating a threshold
+its sources never mention. For compliance work that is the failure that matters. LEXAURA is built
+around detecting it:
 
-- **🛡 Faithfulness / citation grounding** — after each answer is generated, every claim is verified against the *retrieved source text*. Each claim is marked **Verified ✓** or **Unverified ⚠** and tied to the exact supporting passage, and the answer gets a real **groundedness score** (not a heuristic that just counts citation-shaped text). Confident hallucination is the core RegTech risk; this is engineered directly against it.
-- **🎯 Two-stage retrieval with cross-encoder reranking** — the bi-encoder retrieves a candidate pool, then a cross-encoder (`ms-marco-MiniLM-L-6-v2`) re-scores it for a measurable relevance boost.
-- **📊 Evaluation harness + published scorecard** — a golden set of African compliance Q&A scored on retrieval recall@k / MRR, groundedness, fact accuracy, and LLM-as-judge quality. See `scripts/evaluate.py` and the in-app **Quality** view (`GET /api/eval/scorecard`).
-- **🔬 RAG transparency ("Behind the scenes")** — a toggle that exposes the live pipeline: query expansion, every candidate with its dense/keyword/rerank scores, and what was selected.
-- **🏷 Honest provenance** — each source is labeled **Official** (verbatim regulation) or **Synthetic** (fallback summary text) so nothing is passed off as a gazette.
-- **🔌 Single LLM commitment** — Google Gemini 2.5 Flash, behind a one-file `LLMProvider` abstraction so the model is swappable without touching the pipeline.
+| Problem | What LEXAURA does |
+|---|---|
+| The embedding model misses exact terms (section numbers, acronyms, amounts) | A BM25 index searches the whole corpus alongside the dense retriever. The two ranked lists are merged with Reciprocal Rank Fusion. |
+| First-stage ranking is rough | A cross-encoder rereads the shortlist and scores relevance directly. |
+| The model answers questions the corpus cannot support | A relevance gate declines when even the best passage scores low. |
+| Claims cannot be traced to a source | Every factual sentence carries an inline `[n]` citation to a numbered passage, with page and section. |
+| A fluent answer can contain a wrong figure | Each claim is checked two ways: semantic support, and a literal check that every amount, time limit and section number appears in the retrieved text. |
+| "It works" is not evidence | A golden question set, a retrieval ablation, abstention accuracy and generation metrics, published in the app. |
+| The LLM is rate limited or down | The answer degrades to quoting the best passages, and is labelled as such. It never returns a blank page. |
 
----
-
-## Covered Jurisdictions
-
-| Flag | Country | Regulatory Bodies |
-|------|---------|-------------------|
-| &#x1F1F3;&#x1F1EC; | Nigeria | CBN, NFIU, BOFIA |
-| &#x1F1EC;&#x1F1ED; | Ghana | Bank of Ghana, FIC |
-| &#x1F1F0;&#x1F1EA; | Kenya | Central Bank of Kenya |
-| &#x1F1FF;&#x1F1E6; | South Africa | SARB, FIC (FICA) |
-| &#x1F310; | International | FATF Recommendations |
-
----
-
-## How It Works
+## Pipeline
 
 ```
-1. QUERY        2. RETRIEVE         3. RERANK          4. GENERATE        5. VERIFY
-   User asks a     Hybrid search       Cross-encoder      Gemini 2.5 Flash    Each claim checked
-   compliance  --> (dense + BM25,  --> re-scores the  --> writes a cited  --> against the sources;
-   question        synonym expand)     candidates         structured answer    groundedness scored
+question
+   |
+   +--> dense retrieval (all-MiniLM-L6-v2, Qdrant) ----+
+   |                                                   +--> Reciprocal Rank Fusion
+   +--> BM25 over the whole corpus, with regulatory ---+           |
+        synonym expansion (KYC -> customer due diligence)          v
+                                              cross-encoder rerank (ms-marco-MiniLM-L-6-v2)
+                                                                   |
+                                         best passage below threshold? --> decline, no LLM call
+                                                                   |
+                                         Gemini answers from numbered passages, citing [n]
+                                         (LLM unavailable --> quote the passages instead)
+                                                                   |
+                                         claim check: semantic support + figure check
+                                         --> groundedness, citation precision, confidence
 ```
 
----
+One implementation of this pipeline (`backend/pipeline.py`) serves the REST endpoint, the streaming
+endpoint, jurisdiction comparison, the MCP server and the evaluation harness, so the scorecard
+describes the code a user actually hits.
 
-## Architecture
+## Measured results
 
-```
-                    ┌──────────────────┐
-                    │  MCP Clients     │
-                    │  (Claude Desktop,│
-                    │   Cursor, etc.)  │
-                    └────────┬─────────┘
-                             │ MCP Protocol
-┌─────────────┐     ┌───────┴────────┐     ┌─────────────┐
-│  Frontend    │────>│  FastAPI +     │────>│  Qdrant     │
-│  (HTML/JS)  │<────│  FastMCP       │<────│  Vector DB  │
-└─────────────┘     └───────┬────────┘     └─────────────┘
-                            │
-                     ┌──────┴───────┐
-                     │  Gemini 2.5  │
-                     │  Flash       │
-                     └──────────────┘
-```
+From `eval/SCORECARD.md`, produced by `python scripts/evaluate.py`. Corpus: 36 documents (23 official
+instruments, 13 synthetic summaries), 5,946 passages.
 
-**Stack:** Python 3.11 / FastAPI / FastMCP / LangChain / Qdrant / Sentence Transformers (bi-encoder + cross-encoder reranker) / Google Gemini 2.5 Flash
+### Retrieval ablation
 
----
+30 in-scope questions, top 5 passages, no LLM involved.
 
-## Quick Start
+| Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | MRR | Latency |
+|---|---|---|---|---|---|
+| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 137 ms |
+| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 5 ms |
+| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 142 ms |
+| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 1058 ms |
+| **Hybrid + rerank** (production) | 93.3% | 100.0% | 100.0% | 0.923 | 1238 ms |
+
+*Doc hit*: an expected instrument is in the top 5. *Passage hit*: a returned passage is from an
+expected instrument and contains an expected fact. *MRR* is over the first passage hit. Latency is
+on a laptop CPU.
+
+What these numbers do and do not show:
+
+- Fusing dense and BM25 lifts passage hit@5 from 96.7% (dense) and 93.3% (BM25) to 100%, and MRR
+  from 0.86 to 0.93. Each retriever finds passages the other misses.
+- The cross-encoder does not clearly improve ranking over fusion on this set, and it costs about one
+  second on CPU. It stays in the pipeline for a different reason: its score is a calibrated
+  relevance signal, which is what the abstention gate needs.
+- With 30 questions, one question is 3.3 points. The gaps between the last three rows are within
+  noise. The question set is too easy to separate them, and a harder set is the next step.
+
+### Abstention
+
+| Question type | Questions | Correct behaviour | Rate |
+|---|---|---|---|
+| In scope, should answer | 30 | 30 answered | 100% |
+| Out of scope, should decline | 8 | 7 declined | 87.5% |
+
+In-scope questions score 0.90 or more on the best reranked passage; out-of-scope questions score 0.06
+or less, with one exception. "What documents do I need for a South African tourist visa?" scores
+0.92, because the cross-encoder matches it to customer identification documents in the FIC Act. That
+question passes the gate, and the grounded prompt is then the second line of defence. The threshold
+(0.3) was chosen on this same set, so these rates are an upper bound.
+
+### Generation
+
+Groundedness, citation coverage and precision, fact accuracy and an LLM-judge rating need LLM quota,
+and the scored run over the golden set has not been done yet (`eval/SCORECARD.md` will say how many
+questions it covered). The six answers recorded for the demo give a first indication: groundedness
+between 0.90 and 1.00, every claim cited, and no citation of a passage that was not supplied.
+
+## The claim check
+
+After an answer is generated it is split into claims. Section headings, the bibliography and
+sentences that state a gap ("the passages do not give the penalty") are excluded. Each remaining
+claim gets one of three statuses:
+
+- **Supported**: a sentence in the retrieved passages matches it in meaning, and every figure in the
+  claim appears in the retrieved text.
+- **Partial**: the wording is supported, but an amount, time limit or section number in the claim is
+  not found in any passage.
+- **Unsupported**: no passage supports it.
+
+The figure check exists because embeddings cannot do this job: "the threshold is NGN 5,000,000" and
+"the threshold is NGN 10,000,000" are near-identical vectors. The check is deterministic, and it
+normalises "5 million", "5,000,000" and "twenty-four hours".
+
+When a claim carries a citation, LEXAURA also records whether the cited passage is one that supports
+it. That gives citation precision.
+
+Known limit: semantic support is similarity, not entailment. A claim that reverses the meaning of a
+source sentence can still score as similar. A natural-language-inference model would narrow that gap
+at the cost of a third model in memory.
+
+## Run it locally
+
+No Docker needed. Qdrant runs embedded.
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/PatrickAttankurugu/lexaura.git
 cd lexaura
+python -m venv .venv
+source .venv/bin/activate                 # Windows: .venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-dev.txt
 
-# 2. Set up environment
-cp .env.example .env
-# Edit .env and add your GOOGLE_API_KEY
-
-# 3. Start with Docker Compose
-docker-compose up --build
-
-# The app will auto-ingest regulatory documents on first startup.
-# Visit http://localhost:8000
+cp .env.example .env                      # set GOOGLE_API_KEY (optional, see below)
+python scripts/ingest.py                  # about ten minutes on a laptop CPU, once
+uvicorn backend.main:app --port 8000      # open http://localhost:8000
 ```
 
----
+Without a `GOOGLE_API_KEY` the app still runs: answers are extractive (the best passages, quoted).
 
-## MCP Server
-
-LEXAURA exposes regulatory intelligence as MCP tools that any compatible client can use.
-
-### Available Tools
-
-| Tool | Description |
-|------|-------------|
-| `query_regulations` | Ask compliance questions with jurisdiction filtering and cited answers |
-| `list_documents` | List all indexed regulatory documents |
-| `health_check` | Check system status and document counts |
-
-### Usage
+With Docker:
 
 ```bash
-# Run the MCP server (stdio transport for Claude Desktop / Cursor)
-fastmcp run backend/mcp_server.py
-
-# Dev mode with MCP Inspector
-fastmcp dev backend/mcp_server.py
+cp .env.example .env                      # set GOOGLE_API_KEY and ADMIN_API_KEY
+docker compose up -d --build              # http://localhost:8080, ingests on first start
 ```
 
-### Claude Desktop Configuration
-
-Add to your `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "lexaura": {
-      "command": "fastmcp",
-      "args": ["run", "backend/mcp_server.py"],
-      "cwd": "/path/to/lexaura"
-    }
-  }
-}
-```
-
----
-
-## REST API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/query` | Q&A with citations (non-streaming) |
-| `POST` | `/api/query/stream` | Q&A with SSE streaming |
-| `POST` | `/api/compare` | Compare a topic across multiple jurisdictions |
-| `GET` | `/api/documents` | List indexed documents |
-| `GET` | `/api/eval/scorecard` | Latest evaluation scorecard (quality metrics) |
-| `POST` | `/api/ingest` | Trigger document re-ingestion (admin) |
-| `GET` | `/health` | Health check + stats |
-
-Pass `"include_trace": true` on a query to receive the RAG pipeline trace in the response.
-
-### Evaluation
+## Tests and evaluation
 
 ```bash
-# Requires a populated Qdrant + GOOGLE_API_KEY. Writes eval/scorecard.json + eval/SCORECARD.md
-python scripts/evaluate.py            # full golden set, with LLM judge
-python scripts/evaluate.py --limit 5  # quick smoke run
-python scripts/evaluate.py --no-judge # skip the LLM-as-judge axis (fewer LLM calls)
+pytest                                        # 166 tests, a few seconds, no models or network
+ruff check backend scripts tests
+
+python scripts/evaluate.py --retrieval-only   # ablation + abstention, no LLM calls
+python scripts/evaluate.py --limit 15 --no-judge   # adds generation metrics for 15 questions
+python scripts/record_demo.py                 # refresh the recorded demo (7 LLM calls)
 ```
 
-> **Free-tier note.** Google's free Gemini tier caps generation at **20 requests per day per
-> model**. Retrieval metrics (recall@k, MRR) need no LLM and cover the full golden set; the
-> generation-dependent axes (groundedness, fact accuracy, LLM-judge) require one+ call per question,
-> so a full 30-question judged run needs a **paid key** or must be split across days. To produce a
-> real scorecard within the free budget, run `python scripts/evaluate.py --limit 15 --no-judge`.
-> The same daily cap applies to the live demo — a paid `GOOGLE_API_KEY` (or routing the
-> `LLMProvider` to another backend) removes it.
+The tests replace the embedding model and the cross-encoder with deterministic fakes, and all
+scoring logic is in pure functions, so CI runs without torch.
 
-### Example Query
+The free tier of `gemini-2.5-flash` allows about 20 requests a day. Retrieval and abstention
+evaluation use no LLM calls and always cover the full question set. Generation metrics are limited
+by quota, and the scorecard states how many questions the last run covered.
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/query` | Answer with citations, claim check, timings and token usage |
+| `POST` | `/api/query/stream` | The same over server-sent events |
+| `POST` | `/api/compare` | Compare one topic across two to five jurisdictions |
+| `GET` | `/api/documents` | The indexed corpus, with provenance and passage counts |
+| `GET` | `/api/eval/scorecard` | The latest evaluation scorecard |
+| `POST` | `/api/ingest` | Re-run ingestion (needs `X-API-Key`; disabled when no admin key is set) |
+| `GET` | `/health` | `ok`, `initializing` or `degraded`, corpus size and pipeline settings |
 
 ```bash
 curl -X POST http://localhost:8000/api/query \
   -H "Content-Type: application/json" \
-  -d '{"question": "What are CBN KYC requirements?", "jurisdiction": "nigeria"}'
+  -d '{"question": "What enhanced due diligence applies to PEPs in Nigeria?", "jurisdiction": "nigeria", "include_trace": true}'
 ```
 
----
+The response carries `answer_mode` (`generated`, `extractive` or `abstained`), `sources` (their
+order is the citation numbering), `grounding` (per-claim status, supporting text, missing figures),
+`citations`, `timings_ms`, `usage` and, with `include_trace`, the retrieval trace: both rank lists,
+fusion scores and rerank scores for every candidate.
 
-## Deployment
+Stream events arrive in this order: `sources`, `token` (repeated), optionally `notice`, then `done`.
+An `error` event replaces `done` if generation fails after text has been sent.
 
-### DigitalOcean / Ubuntu Server
+## MCP server
 
-```bash
-# Copy project to server
-scp -r lexaura/ user@server:/opt/lexaura/
+The same pipeline as MCP tools, for Claude Desktop, Cursor and other MCP clients.
 
-# Run deployment script
-ssh user@server "cd /opt/lexaura && chmod +x scripts/deploy.sh && sudo scripts/deploy.sh"
+| Tool | Purpose |
+|---|---|
+| `query_regulations` | A cited, verified answer with a grounding summary |
+| `search_passages` | The reranked source passages, without generation |
+| `list_documents` | The corpus |
+| `health_check` | Corpus size and model configuration |
+
+```json
+{
+  "mcpServers": {
+    "lexaura": { "command": "fastmcp", "args": ["run", "backend/mcp_server.py"], "cwd": "/path/to/lexaura" }
+  }
+}
 ```
 
-The deployment script installs Docker, Nginx, builds containers, runs ingestion, and configures the reverse proxy.
+## Corpus
 
----
+Official instruments include the FATF Recommendations and four FATF guidance papers, Nigeria's Money
+Laundering (Prevention and Prohibition) Act 2022, BOFIA 2020 and three CBN instruments, Ghana's
+Anti-Money Laundering Act 2020 (Act 1044) and Bank of Ghana and SEC guidelines, Kenya's POCAMLA and
+the ESAAMLG mutual evaluation, and South Africa's FIC Act with FIC and SARB guidance. The full list
+is in `backend/data/regulatory_sources.py` and in the app under **Corpus**.
 
-## Project Structure
+Some regulators block automated downloads, and several documents are scanned images. Those are
+stored in `backend/data/pdfs/`, with OCR text alongside the scans.
+
+Thirteen **synthetic summaries** (`backend/data/fallback_content.py`) cover topics where no official
+text was obtained. They are tagged `synthetic_fallback` at ingestion, labelled in the prompt, and
+badged in the UI. They are not official text and should not be relied on.
+
+## Design decisions
+
+- **Reciprocal Rank Fusion over weighted score blending.** 2.0 added a keyword score to a cosine
+  similarity. The two are on different scales, and the keyword score was computed only over the
+  dense results, so it could not recall anything the embedding model had missed. RRF combines ranks
+  and needs no tuning between scales.
+- **BM25 in process.** The corpus is about six thousand passages. An inverted index in plain Python
+  answers in five milliseconds and adds no service to run.
+- **Structure-aware chunking.** Chunks follow paragraph and sentence boundaries, and record the page
+  they start on and the nearest heading above them, so a citation can be checked in the PDF.
+- **Deterministic chunk IDs.** Re-running ingestion upserts the same points instead of duplicating
+  them.
+- **A prompt with no example figures.** The 2.0 prompt included a worked example with an invented
+  section number and threshold. Models copy the shape of an example, and sometimes its content.
+- **Thinking disabled for Gemini 2.5 Flash.** Thinking tokens count against the output limit and can
+  truncate the visible answer. This task is extraction from supplied text.
+- **Single-file frontend.** No framework and no build step. The file is the whole UI.
+
+## Limits
+
+- The corpus is a snapshot. Regulations change, and this is a research aid, not legal advice.
+- OCR text of scanned gazettes contains recognition errors, which show up in quoted passages.
+- The golden set is small (30 in-scope, 8 out-of-scope questions) and its retrieval targets are
+  matched by document title and expected facts, not by hand-labelled passages.
+- The LLM judge is the same model family as the generator, so it is a soft signal.
+
+## Repository
 
 ```
-lexaura/
-├── backend/
-│   ├── main.py              # FastAPI app + routes
-│   ├── mcp_server.py        # FastMCP server with regulatory tools
-│   ├── config.py            # Settings (pydantic-settings)
-│   ├── models.py            # Request/response models
-│   ├── ingestion/           # Document loading, chunking, embedding
-│   ├── retrieval/           # Qdrant vector search
-│   ├── generation/          # Gemini API + prompts
-│   └── data/                # Regulatory sources + fallback content
-├── frontend/
-│   └── index.html           # Single-file frontend
-├── scripts/
-│   ├── ingest.py            # Standalone ingestion runner
-│   └── deploy.sh            # Server deployment script
-├── nginx/
-│   └── lexaura.conf         # Nginx reverse proxy config
-├── Dockerfile
-├── docker-compose.yml
-└── requirements.txt
+backend/     API, pipeline, ingestion, retrieval, generation, MCP server
+frontend/    index.html (the UI) and demo-data.json (recorded answers)
+eval/        golden_set.json, scorecard.json, SCORECARD.md
+scripts/     ingest.py, evaluate.py, record_demo.py, deploy.sh
+tests/       unit and API tests
+docs/        design spec (2.0) and audit and plan (3.0)
 ```
 
----
-
-## Data Sources
-
-- **Live PDFs:** FATF Recommendations, CBN AML/CFT Regulations, Bank of Ghana AML Directive, FATF Digital Identity Guidance
-- **Fallback content:** Comprehensive synthetic regulatory text covering CBN KYC, STR requirements, FATF 40 Recommendations, mobile money KYC tiers, BOFIA penalties, and more — ensures the demo always works
-
----
-
-Built as part of a portfolio demonstrating production-grade AI systems for African RegTech.
+Built by Patrick Attankurugu.

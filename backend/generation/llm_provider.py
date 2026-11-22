@@ -1,21 +1,20 @@
 """LLM provider abstraction.
 
-LEXAURA commits to Google Gemini (gemini-2.5-flash) as its generation model.
-All LLM access goes through the ``LLMProvider`` protocol so the concrete model
-can be swapped in exactly one place without touching the generation pipeline,
-the grounding layer, or the evaluation harness.
+LEXAURA generates with Google Gemini. All LLM access goes through the
+``LLMProvider`` protocol, so the model can be swapped in this one file without
+touching the pipeline, the grounding layer or the evaluation harness.
 
-To switch providers (e.g. to Anthropic Claude), implement a new class satisfying
-``LLMProvider`` and return it from :func:`get_provider`.
+Failures are raised as :class:`LLMError` with a ``kind`` the API layer can act
+on. A rate limit, a timeout and a missing key need different responses, and
+none of them should reach the user as a blank answer.
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
-from typing import Protocol, runtime_checkable
-
-from google import genai
-from google.genai import types
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
 
 from backend.config import settings
 from backend.utils.logger import get_logger
@@ -23,23 +22,65 @@ from backend.utils.logger import get_logger
 logger = get_logger("llm_provider")
 
 
+class LLMError(Exception):
+    """An LLM call failed. ``kind`` is one of the KINDS below."""
+
+    KINDS = ("rate_limit", "timeout", "auth", "unavailable", "other")
+
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind if kind in self.KINDS else "other"
+
+
+@dataclass
+class LLMResult:
+    """A complete generation with its token usage."""
+
+    text: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+def classify_llm_error(error: Exception) -> LLMError:
+    """Map any provider exception onto an :class:`LLMError`."""
+    if isinstance(error, LLMError):
+        return error
+    code = getattr(error, "code", None) or getattr(error, "status_code", None)
+    text = str(error)
+    lowered = text.lower()
+    if code == 429 or "resource_exhausted" in lowered or "quota" in lowered or "429" in text:
+        return LLMError("rate_limit", text)
+    if code in (401, 403) or "api key" in lowered or "api_key" in lowered or "permission" in lowered:
+        return LLMError("auth", text)
+    if "timeout" in type(error).__name__.lower() or "timed out" in lowered or "deadline" in lowered:
+        return LLMError("timeout", text)
+    if isinstance(code, int) and code >= 500 or "unavailable" in lowered or "overloaded" in lowered:
+        return LLMError("unavailable", text)
+    return LLMError("other", text)
+
+
 @runtime_checkable
 class LLMProvider(Protocol):
     """Contract every LLM backend must satisfy.
 
-    Implementations are expected to be synchronous and thread-safe enough to be
-    called from a thread-pool executor (the FastAPI layer offloads blocking LLM
-    calls so the event loop stays free).
+    Implementations are synchronous; the API layer runs them in worker threads
+    so the event loop stays free.
     """
 
     name: str
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        """Return a complete answer for the given prompts."""
+        """Return a complete answer."""
         ...
 
-    def generate_stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
-        """Yield answer text chunks as they are produced."""
+    def generate_result(self, system_prompt: str, user_prompt: str) -> LLMResult:
+        """Return a complete answer with token usage."""
+        ...
+
+    def generate_stream(
+        self, system_prompt: str, user_prompt: str, usage: dict | None = None
+    ) -> Iterator[str]:
+        """Yield answer text chunks. Fills ``usage`` with token counts when given."""
         ...
 
 
@@ -51,50 +92,96 @@ class GeminiProvider:
         self._model = model
         self._max_tokens = max_tokens
         self._temperature = temperature
-        self._client: genai.Client | None = None
+        self._client: Any = None
 
-    def _get_client(self) -> genai.Client:
+    def _get_client(self) -> Any:
         if self._client is None:
             if not settings.google_api_key:
-                raise RuntimeError("GOOGLE_API_KEY is not set. Add it to your .env file.")
-            self._client = genai.Client(api_key=settings.google_api_key)
+                raise LLMError("auth", "GOOGLE_API_KEY is not set.")
+            from google import genai
+            from google.genai import types
+
+            self._client = genai.Client(
+                api_key=settings.google_api_key,
+                # v1beta is pinned explicitly: system instructions and thinking
+                # config are rejected on the v1 endpoint.
+                http_options=types.HttpOptions(
+                    api_version="v1beta", timeout=int(settings.llm_timeout_s * 1000)
+                ),
+            )
         return self._client
 
-    def _config(self, system_prompt: str) -> types.GenerateContentConfig:
-        return types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            max_output_tokens=self._max_tokens,
-            temperature=self._temperature,
-        )
+    def _config(self, system_prompt: str) -> Any:
+        from google.genai import types
+
+        kwargs: dict[str, Any] = {
+            "system_instruction": system_prompt,
+            "max_output_tokens": self._max_tokens,
+            "temperature": self._temperature,
+        }
+        # Gemini 2.5 "thinking" tokens are billed against max_output_tokens, so a
+        # long thought can truncate the visible answer. This task is extraction
+        # from supplied passages, not open reasoning, so thinking is turned off
+        # for the Flash models (Pro models do not allow a zero budget).
+        if "2.5-flash" in self._model:
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        return types.GenerateContentConfig(**kwargs)
+
+    @staticmethod
+    def _read_usage(response: Any) -> tuple[int | None, int | None]:
+        meta = getattr(response, "usage_metadata", None)
+        if meta is None:
+            return None, None
+        return getattr(meta, "prompt_token_count", None), getattr(meta, "candidates_token_count", None)
+
+    def generate_result(self, system_prompt: str, user_prompt: str) -> LLMResult:
+        last_error: LLMError | None = None
+        # One retry for transient failures. A rate limit is not retried: on the
+        # free tier it is a daily quota and will not clear in seconds.
+        for attempt in range(2):
+            try:
+                response = self._get_client().models.generate_content(
+                    model=self._model, contents=user_prompt, config=self._config(system_prompt)
+                )
+                input_tokens, output_tokens = self._read_usage(response)
+                return LLMResult(response.text or "", input_tokens, output_tokens)
+            except Exception as e:
+                last_error = classify_llm_error(e)
+                if last_error.kind in ("unavailable", "timeout") and attempt == 0:
+                    logger.warning("llm_transient_error_retrying", kind=last_error.kind)
+                    time.sleep(1.5)
+                    continue
+                raise last_error from e
+        raise last_error or LLMError("other", "generation failed")
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        client = self._get_client()
-        response = client.models.generate_content(
-            model=self._model,
-            contents=user_prompt,
-            config=self._config(system_prompt),
-        )
-        return response.text or ""
+        return self.generate_result(system_prompt, user_prompt).text
 
-    def generate_stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
-        client = self._get_client()
-        for chunk in client.models.generate_content_stream(
-            model=self._model,
-            contents=user_prompt,
-            config=self._config(system_prompt),
-        ):
-            if chunk.text:
-                yield chunk.text
+    def generate_stream(
+        self, system_prompt: str, user_prompt: str, usage: dict | None = None
+    ) -> Iterator[str]:
+        try:
+            stream = self._get_client().models.generate_content_stream(
+                model=self._model, contents=user_prompt, config=self._config(system_prompt)
+            )
+            for chunk in stream:
+                if usage is not None:
+                    input_tokens, output_tokens = self._read_usage(chunk)
+                    if input_tokens is not None:
+                        usage["input_tokens"] = input_tokens
+                    if output_tokens is not None:
+                        usage["output_tokens"] = output_tokens
+                if chunk.text:
+                    yield chunk.text
+        except Exception as e:
+            raise classify_llm_error(e) from e
 
 
 _provider: LLMProvider | None = None
 
 
 def get_provider() -> LLMProvider:
-    """Return the configured LLM provider (singleton).
-
-    Gemini is the committed default. Swap the implementation here to change models.
-    """
+    """Return the configured LLM provider (singleton)."""
     global _provider
     if _provider is None:
         logger.info("initializing_llm_provider", model=settings.llm_model)
@@ -104,3 +191,8 @@ def get_provider() -> LLMProvider:
             temperature=settings.temperature,
         )
     return _provider
+
+
+def llm_configured() -> bool:
+    """True when an API key is present (the key is not validated here)."""
+    return bool(settings.google_api_key)

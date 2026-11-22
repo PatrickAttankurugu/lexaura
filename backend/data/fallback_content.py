@@ -13,7 +13,7 @@ FALLBACK_DOCUMENTS: list[dict] = [
         "year": 2022,
         "url": "https://www.cbn.gov.ng",
         "content": """
-CENTRAL BANK OF NIGERIA — AML/CFT REGULATIONS 2022 (Revised)
+CENTRAL BANK OF NIGERIA - AML/CFT REGULATIONS 2022 (Revised)
 
 PART I: CUSTOMER DUE DILIGENCE (CDD) REQUIREMENTS
 
@@ -24,7 +24,7 @@ Section 1: General KYC Obligations
 (a) Full legal name as appearing on a valid government-issued identification document
 (b) Date of birth
 (c) Residential address (verified through utility bills not older than 3 months)
-(d) Bank Verification Number (BVN) — mandatory for all account openings in Nigeria
+(d) Bank Verification Number (BVN) - mandatory for all account openings in Nigeria
 (e) National Identification Number (NIN)
 (f) Valid means of identification: International Passport, National ID Card, Driver's License, or Voter's Card
 (g) Recent passport photograph
@@ -44,7 +44,7 @@ Section 1: General KYC Obligations
 
 Section 2: Enhanced Due Diligence (EDD)
 2.1 Financial institutions shall apply Enhanced Due Diligence measures in the following circumstances:
-(a) Politically Exposed Persons (PEPs) — both domestic and foreign
+(a) Politically Exposed Persons (PEPs) - both domestic and foreign
 (b) Customers from high-risk jurisdictions as identified by FATF
 (c) Correspondent banking relationships
 (d) Private banking relationships
@@ -63,7 +63,7 @@ Section 3: Transaction Monitoring and Reporting
 3.1 Suspicious Transaction Reports (STRs):
 (a) All financial institutions shall file Suspicious Transaction Reports with the Nigeria Financial Intelligence Unit (NFIU) within 24 hours of identifying a suspicious transaction
 (b) Suspicious transactions include but are not limited to: transactions inconsistent with the customer's known business profile, unusually complex transactions with no apparent economic purpose, and transactions involving high-risk jurisdictions
-(c) There is no minimum threshold for filing an STR — any transaction deemed suspicious regardless of amount must be reported
+(c) There is no minimum threshold for filing an STR - any transaction deemed suspicious regardless of amount must be reported
 (d) Failure to file STRs attracts penalties including fines of up to NGN 10,000,000 per violation
 
 3.2 Currency Transaction Reports (CTRs):
@@ -100,7 +100,7 @@ PART III: PENALTIES FOR NON-COMPLIANCE
         "year": 2018,
         "url": "https://www.bog.gov.gh",
         "content": """
-BANK OF GHANA — ANTI-MONEY LAUNDERING AND COUNTERING THE FINANCING OF TERRORISM DIRECTIVE, 2018
+BANK OF GHANA - ANTI-MONEY LAUNDERING AND COUNTERING THE FINANCING OF TERRORISM DIRECTIVE, 2018
 
 PART I: CUSTOMER DUE DILIGENCE
 
@@ -139,7 +139,7 @@ Section 2: Suspicious Transaction Reporting
 2.2 Reports must be filed within 24 hours of the transaction being identified as suspicious.
 2.3 The threshold for mandatory reporting of cash transactions is GHS 20,000 or its equivalent in foreign currency.
 2.4 Any transaction that appears to involve proceeds of criminal activity, regardless of amount, must be reported.
-2.5 Tipping off — informing the customer that an STR has been filed — is a criminal offense punishable by up to 5 years imprisonment.
+2.5 Tipping off - informing the customer that an STR has been filed - is a criminal offense punishable by up to 5 years imprisonment.
 
 Section 3: Transaction Monitoring
 3.1 Financial institutions shall implement automated transaction monitoring systems capable of:
@@ -161,14 +161,14 @@ Section 4: Penalties
 """,
     },
     {
-        "title": "FATF 40 Recommendations — Key Requirements",
+        "title": "FATF 40 Recommendations - Key Requirements",
         "country": "International",
         "body": "FATF",
         "category": "AML/CFT Standards",
         "year": 2023,
         "url": "https://www.fatf-gafi.org",
         "content": """
-FINANCIAL ACTION TASK FORCE (FATF) — THE 40 RECOMMENDATIONS (Updated 2023)
+FINANCIAL ACTION TASK FORCE (FATF) - THE 40 RECOMMENDATIONS (Updated 2023)
 
 The FATF Recommendations set out a comprehensive framework for combating money laundering, terrorist financing, and proliferation financing. These are the global standards that all countries, including African nations, are assessed against.
 
@@ -198,28 +198,28 @@ If a financial institution suspects or has reasonable grounds to suspect that fu
 RECOMMENDATION 22: CUSTOMER DUE DILIGENCE FOR DNFBPs
 Designated Non-Financial Businesses and Professions (DNFBPs) including casinos, real estate agents, dealers in precious metals, lawyers, and accountants should be subject to CDD requirements.
 
-FATF GREYLIST — AFRICAN COUNTRIES (as of February 2026):
+FATF GREYLIST - AFRICAN COUNTRIES (as of February 2026):
 The following African countries are on the FATF list of "Jurisdictions under Increased Monitoring" (commonly known as the greylist) as of the February 2026 plenary:
 
 CURRENTLY ON THE GREYLIST:
-1. Kenya — Under increased monitoring. Deficiencies in ML investigations, legal frameworks for TF, and implementation of targeted financial sanctions
-2. Namibia — Identified deficiencies in AML/CFT supervision, beneficial ownership transparency, and international cooperation
-3. Cameroon — Strategic deficiencies in risk-based supervision, STR analysis, and TF investigations
-4. Algeria — Ongoing monitoring for AML/CFT deficiencies in TF risk assessment and NPO supervision
-5. Angola — Deficiencies in beneficial ownership framework, supervision of financial institutions, and international cooperation
-6. Côte d'Ivoire — Under monitoring for deficiencies in risk-based supervision, ML investigations, and confiscation
-7. Democratic Republic of Congo — Continuing monitoring for AML/CFT deficiencies including beneficial ownership and TF investigation capabilities
-8. South Sudan — Strategic deficiencies in AML/CFT institutional framework, FIU capacity, and sanctions implementation
+1. Kenya - Under increased monitoring. Deficiencies in ML investigations, legal frameworks for TF, and implementation of targeted financial sanctions
+2. Namibia - Identified deficiencies in AML/CFT supervision, beneficial ownership transparency, and international cooperation
+3. Cameroon - Strategic deficiencies in risk-based supervision, STR analysis, and TF investigations
+4. Algeria - Ongoing monitoring for AML/CFT deficiencies in TF risk assessment and NPO supervision
+5. Angola - Deficiencies in beneficial ownership framework, supervision of financial institutions, and international cooperation
+6. Côte d'Ivoire - Under monitoring for deficiencies in risk-based supervision, ML investigations, and confiscation
+7. Democratic Republic of Congo - Continuing monitoring for AML/CFT deficiencies including beneficial ownership and TF investigation capabilities
+8. South Sudan - Strategic deficiencies in AML/CFT institutional framework, FIU capacity, and sanctions implementation
 
 RECENTLY REMOVED FROM THE GREYLIST (October 2025):
-- Nigeria — Removed after demonstrating substantial progress in addressing strategic deficiencies. Key improvements: enhanced beneficial ownership framework, increased TF investigations and prosecutions, improved sanctions implementation through the EFCC and NFIU
-- South Africa — Removed after addressing deficiencies. Key improvements: increased ML/TF investigations and prosecutions, enhanced FICA implementation, improved beneficial ownership transparency through CIPC amendments
-- Mozambique — Removed after addressing strategic AML/CFT deficiencies
-- Burkina Faso — Removed from increased monitoring
+- Nigeria - Removed after demonstrating substantial progress in addressing strategic deficiencies. Key improvements: enhanced beneficial ownership framework, increased TF investigations and prosecutions, improved sanctions implementation through the EFCC and NFIU
+- South Africa - Removed after addressing deficiencies. Key improvements: increased ML/TF investigations and prosecutions, enhanced FICA implementation, improved beneficial ownership transparency through CIPC amendments
+- Mozambique - Removed after addressing strategic AML/CFT deficiencies
+- Burkina Faso - Removed from increased monitoring
 
 COMPLIANCE IMPLICATIONS OF FATF GREYLISTING:
-(a) Increased scrutiny from international correspondent banks — transactions involving greylisted countries face enhanced monitoring
-(b) Higher compliance costs for cross-border transactions — additional KYC/EDD requirements may delay processing
+(a) Increased scrutiny from international correspondent banks - transactions involving greylisted countries face enhanced monitoring
+(b) Higher compliance costs for cross-border transactions - additional KYC/EDD requirements may delay processing
 (c) Potential reduction in foreign direct investment due to perceived regulatory risk
 (d) Enhanced due diligence requirements imposed by foreign financial institutions on all transactions involving greylisted jurisdictions
 (e) Reputational damage affecting the entire financial sector and sovereign credit ratings
@@ -232,7 +232,7 @@ IMPLICATIONS OF DELISTING (Nigeria, South Africa):
 (b) Potential restoration of terminated banking relationships
 (c) Improved access to international capital markets and trade finance
 (d) Continued monitoring by FATF through follow-up assessments
-(e) Requirement to maintain and build upon reforms — backsliding may result in re-listing
+(e) Requirement to maintain and build upon reforms - backsliding may result in re-listing
 (f) Signal to international community of strengthened AML/CFT frameworks
 
 FATF TRAVEL RULE (RECOMMENDATION 16):
@@ -250,7 +250,7 @@ This applies to both cross-border and domestic wire transfers.
         "year": 2022,
         "url": "https://www.nfiu.gov.ng",
         "content": """
-NIGERIA FINANCIAL INTELLIGENCE UNIT (NFIU) — REPORTING GUIDELINES AND REQUIREMENTS
+NIGERIA FINANCIAL INTELLIGENCE UNIT (NFIU) - REPORTING GUIDELINES AND REQUIREMENTS
 
 Section 1: Mandate and Scope
 1.1 The NFIU is Nigeria's Financial Intelligence Unit established under the NFIU Act 2018 (as amended). It is the sole national centre for receiving, analyzing, and disseminating financial intelligence reports.
@@ -260,7 +260,7 @@ Section 1: Mandate and Scope
 Section 2: Types of Reports
 2.1 Suspicious Transaction Reports (STRs):
 - Must be filed within 24 hours of the transaction being identified as suspicious
-- No monetary threshold — all suspicious transactions must be reported regardless of amount
+- No monetary threshold - all suspicious transactions must be reported regardless of amount
 - Filed through the NFIU goAML portal (goaml.nfiu.gov.ng)
 - Each STR must include: subject details, transaction details, reason for suspicion, supporting documentation
 
@@ -293,7 +293,7 @@ Section 3: Compliance Requirements
 
 Section 4: Recent Enforcement Actions
 4.1 In 2023-2024, the CBN in coordination with NFIU imposed significant penalties on Nigerian banks:
-- Heritage Bank: License revoked (June 2024) — multiple regulatory failures including AML deficiencies
+- Heritage Bank: License revoked (June 2024) - multiple regulatory failures including AML deficiencies
 - Several Tier 1 banks received aggregate fines exceeding NGN 10.7 billion for systemic AML/CFT compliance failures
 - Multiple compliance officers were removed from their positions for failure to maintain adequate monitoring systems
 """,
@@ -311,7 +311,7 @@ KYC REQUIREMENTS FOR MOBILE MONEY OPERATORS (MMOs) IN AFRICA
 Overview:
 Mobile money has become the dominant financial services channel in many African countries, with operators like MTN Mobile Money, Vodafone M-Pesa, and Airtel Money serving hundreds of millions of customers. Regulators have established tiered KYC frameworks to balance financial inclusion with AML/CFT compliance.
 
-NIGERIA — CBN TIERED KYC FRAMEWORK FOR MOBILE MONEY:
+NIGERIA - CBN TIERED KYC FRAMEWORK FOR MOBILE MONEY:
 
 Tier 1 (Basic/Minimum KYC):
 - Requirements: Name, date of birth, phone number, photograph, BVN or NIN
@@ -330,7 +330,7 @@ Tier 3 (Enhanced KYC):
 - No transaction limits (subject to monitoring)
 - Full range of financial services
 
-GHANA — BANK OF GHANA E-MONEY TIERS:
+GHANA - BANK OF GHANA E-MONEY TIERS:
 
 Minimum KYC:
 - Ghana Card number only
@@ -346,7 +346,7 @@ Enhanced KYC:
 - Full CDD documentation
 - Unlimited transactions (subject to monitoring)
 
-KENYA — CBK MOBILE MONEY REGULATIONS:
+KENYA - CBK MOBILE MONEY REGULATIONS:
 
 Small Account:
 - National ID or Passport number
@@ -375,7 +375,7 @@ All mobile money agents across African jurisdictions must:
         "year": 2020,
         "url": "https://www.cbn.gov.ng",
         "content": """
-BANKS AND OTHER FINANCIAL INSTITUTIONS ACT (BOFIA) 2020 — KEY PROVISIONS
+BANKS AND OTHER FINANCIAL INSTITUTIONS ACT (BOFIA) 2020 - KEY PROVISIONS
 
 PART I: LICENSING OF BANKS
 Section 2: No person shall carry on any banking business in Nigeria except under a valid license granted by the CBN.
@@ -433,7 +433,7 @@ The CBN has broad powers to impose administrative sanctions including:
         "year": 2001,
         "url": "https://www.fic.gov.za",
         "content": """
-FINANCIAL INTELLIGENCE CENTRE ACT 38 OF 2001 (as amended) — SOUTH AFRICA
+FINANCIAL INTELLIGENCE CENTRE ACT 38 OF 2001 (as amended) - SOUTH AFRICA
 
 CHAPTER 3: CUSTOMER DUE DILIGENCE
 
@@ -492,7 +492,7 @@ Imprisonment not exceeding 15 years or a fine not exceeding ZAR 100,000,000.
         "year": 2020,
         "url": "https://www.fic.gov.gh",
         "content": """
-GHANA FINANCIAL INTELLIGENCE CENTRE (FIC) — COMPLIANCE REQUIREMENTS
+GHANA FINANCIAL INTELLIGENCE CENTRE (FIC) - COMPLIANCE REQUIREMENTS
 
 ESTABLISHMENT AND MANDATE:
 The Financial Intelligence Centre of Ghana was established under the Anti-Money Laundering Act, 2008 (Act 749) as amended by the Anti-Money Laundering (Amendment) Act, 2014 (Act 874). It serves as Ghana's Financial Intelligence Unit (FIU) responsible for receiving, analyzing, and disseminating financial intelligence.
@@ -502,7 +502,7 @@ REPORTING OBLIGATIONS:
 1. Suspicious Transaction Reports (STRs):
 - All accountable institutions must report suspicious transactions to the FIC
 - Reports must be filed within 24 hours of the transaction being deemed suspicious
-- No minimum threshold — all suspicious transactions regardless of value must be reported
+- No minimum threshold - all suspicious transactions regardless of value must be reported
 - Filed through the FIC's goAML reporting platform
 - Failure to report is a criminal offense under Act 749
 
@@ -551,7 +551,7 @@ Under Act 749 and its amendments:
         "year": 2022,
         "url": "https://www.bot.go.tz",
         "content": """
-ANTI-MONEY LAUNDERING ACT, 2006 (as amended 2012, 2022) — TANZANIA
+ANTI-MONEY LAUNDERING ACT, 2006 (as amended 2012, 2022) - TANZANIA
 
 PART I: PRELIMINARY AND DEFINITIONS
 1.1 The Anti-Money Laundering Act (AMLA) 2006 is Tanzania's principal legislation for combating money laundering and terrorist financing. It was significantly amended in 2012 and 2022 to align with FATF standards.
@@ -586,7 +586,7 @@ Section 15: Identification of Customers
 
 Section 16: Enhanced Due Diligence
 16.1 EDD applies to:
-(a) Politically Exposed Persons (PEPs) — domestic and foreign
+(a) Politically Exposed Persons (PEPs) - domestic and foreign
 (b) Customers from FATF high-risk jurisdictions
 (c) Correspondent banking relationships
 (d) Non-face-to-face business relationships
@@ -598,7 +598,7 @@ PART III: REPORTING OBLIGATIONS
 
 Section 17: Suspicious Transaction Reports (STRs)
 (a) Must be filed with the Tanzania FIU within 2 working days of identifying suspicious activity
-(b) No minimum monetary threshold — all suspicious transactions must be reported
+(b) No minimum monetary threshold - all suspicious transactions must be reported
 (c) Reports submitted through the goAML platform
 
 Section 18: Currency Transaction Reports (CTRs)
@@ -636,7 +636,7 @@ Tanzania has committed to addressing these deficiencies under an agreed action p
         "year": 2015,
         "url": "https://www.giaba.org",
         "content": """
-ECONOMIC COMMUNITY OF WEST AFRICAN STATES (ECOWAS) — AML/CFT DIRECTIVE 2015
+ECONOMIC COMMUNITY OF WEST AFRICAN STATES (ECOWAS) - AML/CFT DIRECTIVE 2015
 Inter-Governmental Action Group against Money Laundering in West Africa (GIABA)
 
 OVERVIEW:
@@ -676,10 +676,10 @@ ECOWAS member states shall:
 
 GIABA MUTUAL EVALUATIONS:
 GIABA conducts regular mutual evaluations of member states' AML/CFT regimes:
-- Nigeria: 3rd Round Mutual Evaluation (2024) — partially compliant on several FATF recommendations
-- Ghana: 2nd Enhanced Follow-up Report (2023) — improvements noted in reporting and supervision
-- Senegal: Mutual Evaluation (2022) — largely compliant with some technical deficiencies
-- Côte d'Ivoire: Mutual Evaluation (2023) — progress on legal framework, gaps in implementation
+- Nigeria: 3rd Round Mutual Evaluation (2024) - partially compliant on several FATF recommendations
+- Ghana: 2nd Enhanced Follow-up Report (2023) - improvements noted in reporting and supervision
+- Senegal: Mutual Evaluation (2022) - largely compliant with some technical deficiencies
+- Côte d'Ivoire: Mutual Evaluation (2023) - progress on legal framework, gaps in implementation
 
 WEST AFRICAN AML/CFT CHALLENGES:
 1. Large informal economies limiting the effectiveness of financial monitoring
@@ -698,7 +698,7 @@ WEST AFRICAN AML/CFT CHALLENGES:
         "year": 2024,
         "url": "https://www.fatf-gafi.org",
         "content": """
-REGULATION OF VIRTUAL ASSET SERVICE PROVIDERS (VASPs) IN AFRICA — 2024 OVERVIEW
+REGULATION OF VIRTUAL ASSET SERVICE PROVIDERS (VASPs) IN AFRICA - 2024 OVERVIEW
 
 FATF STANDARDS FOR VASPs (Recommendation 15, Updated Guidance 2021):
 The FATF requires all countries to:
@@ -709,7 +709,7 @@ The FATF requires all countries to:
 (e) Supervise VASPs for AML/CFT compliance
 (f) Apply effective sanctions for non-compliance
 
-NIGERIA — SEC AND CBN REGULATIONS:
+NIGERIA - SEC AND CBN REGULATIONS:
 1. The Securities and Exchange Commission (SEC) Nigeria issued Rules on Issuance, Offering Platforms and Custody of Digital Assets (2022):
    (a) All digital asset exchanges must register with the SEC
    (b) VASPs must implement full CDD procedures equivalent to banks
@@ -717,13 +717,13 @@ NIGERIA — SEC AND CBN REGULATIONS:
    (d) Minimum capital requirements for digital asset exchanges: NGN 500,000,000
    (e) Annual AML/CFT compliance audit required
 
-2. CBN Circular on Virtual Currencies (2024 — revised position):
+2. CBN Circular on Virtual Currencies (2024 - revised position):
    (a) Banks may provide services to licensed VASPs
    (b) VASPs must comply with all CBN AML/CFT regulations
    (c) Enhanced monitoring required for crypto-to-fiat transactions
    (d) STR filing requirements apply to all VA transactions
 
-SOUTH AFRICA — FSCA AND FIC REQUIREMENTS:
+SOUTH AFRICA - FSCA AND FIC REQUIREMENTS:
 1. Financial Sector Conduct Authority (FSCA) declared crypto assets as financial products under FAIS (October 2022)
 2. All crypto asset service providers (CASPs) must:
    (a) Register with the FSCA
@@ -733,14 +733,14 @@ SOUTH AFRICA — FSCA AND FIC REQUIREMENTS:
    (e) Maintain records for 5 years
 3. South Africa is the first African country to implement comprehensive VASP regulation
 
-KENYA — CAPITAL MARKETS AUTHORITY:
+KENYA - CAPITAL MARKETS AUTHORITY:
 1. Kenya issued the Capital Markets (Investment-Based Crowdfunding) Regulations 2023
 2. Draft Virtual Asset Service Providers Bill (2024):
    (a) Proposes licensing regime for VASPs under the Capital Markets Authority
    (b) AML/CFT compliance mandatory for all licensed VASPs
    (c) Customer protection requirements including segregation of client assets
 
-GHANA — SECURITIES AND EXCHANGE COMMISSION:
+GHANA - SECURITIES AND EXCHANGE COMMISSION:
 1. SEC Ghana Advisory on Digital Assets (2022):
    (a) VASPs must obtain prior approval from SEC
    (b) CDD requirements per Bank of Ghana AML Directive apply
@@ -768,7 +768,7 @@ COMPLIANCE CHALLENGES FOR AFRICAN VASPs:
         "year": 2024,
         "url": "https://www.un.org/securitycouncil/sanctions",
         "content": """
-SANCTIONS SCREENING AND COMPLIANCE FOR AFRICAN FINANCIAL INSTITUTIONS — 2024
+SANCTIONS SCREENING AND COMPLIANCE FOR AFRICAN FINANCIAL INSTITUTIONS - 2024
 
 OVERVIEW:
 Financial institutions operating in Africa must screen customers and transactions against multiple sanctions lists to comply with both domestic and international obligations. Failure to maintain adequate sanctions screening is a serious compliance violation.
@@ -790,7 +790,7 @@ KEY SANCTIONS LISTS APPLICABLE IN AFRICA:
 3. EU Sanctions:
    - Applies to EU financial institutions and transactions in EUR
    - African programs include: Mali, DRC, South Sudan, Zimbabwe, Libya, Tunisia
-   - EU sanctions may differ from UN sanctions — institutions must screen both lists
+   - EU sanctions may differ from UN sanctions - institutions must screen both lists
 
 4. African Union (AU) Sanctions:
    - AU Peace and Security Council may impose sanctions on member states
@@ -822,7 +822,7 @@ Kenya (POCAMLA and POTA):
 
 BEST PRACTICES FOR SANCTIONS SCREENING:
 (a) Automated real-time screening of all transactions and customer databases
-(b) Risk-based approach — enhanced screening for high-risk jurisdictions and customers
+(b) Risk-based approach - enhanced screening for high-risk jurisdictions and customers
 (c) Regular updates to sanctions list databases (at minimum daily)
 (d) Documented investigation and escalation procedures for potential matches
 (e) False positive management to avoid unnecessary delays
@@ -839,7 +839,7 @@ BEST PRACTICES FOR SANCTIONS SCREENING:
         "year": 2009,
         "url": "https://www.centralbank.go.ke",
         "content": """
-PROCEEDS OF CRIME AND ANTI-MONEY LAUNDERING ACT (POCAMLA) 2009 — KENYA
+PROCEEDS OF CRIME AND ANTI-MONEY LAUNDERING ACT (POCAMLA) 2009 - KENYA
 
 PART I: PRELIMINARY
 1.1 The Proceeds of Crime and Anti-Money Laundering Act, 2009 (POCAMLA) is Kenya's principal legislation governing anti-money laundering and combating the financing of terrorism. It was enacted on 28th December 2009 and has been amended several times, most recently in 2017.
@@ -855,7 +855,7 @@ Section 45: Identification of Customers
 (c) Is suspected of money laundering or terrorist financing
 (d) The institution doubts the veracity of previously obtained identification data
 
-45.2 Identification Requirements — Individual Customers:
+45.2 Identification Requirements - Individual Customers:
 (a) Full name as appearing on the national identification card or passport
 (b) Date of birth
 (c) Nationality
@@ -864,7 +864,7 @@ Section 45: Identification of Customers
 (f) Physical and postal address
 (g) Source of income/funds
 
-45.3 Identification Requirements — Corporate Entities:
+45.3 Identification Requirements - Corporate Entities:
 (a) Certificate of Incorporation/Registration
 (b) Memorandum and Articles of Association
 (c) Board Resolution authorizing account opening
@@ -875,7 +875,7 @@ Section 45: Identification of Customers
 
 Section 46: Enhanced Due Diligence (EDD)
 46.1 EDD must be applied to:
-(a) Politically Exposed Persons (PEPs) — senior management approval required
+(a) Politically Exposed Persons (PEPs) - senior management approval required
 (b) Non-resident customers
 (c) Correspondent banking relationships
 (d) Customers from FATF-listed high-risk jurisdictions
@@ -894,7 +894,7 @@ Section 44: Suspicious Transaction Reports (STRs)
 44.1 Every reporting institution shall within 7 working days report to the Financial Reporting Centre any transaction:
 (a) That the institution suspects involves proceeds of crime
 (b) Where the identity of persons involved or the transaction itself gives reasonable grounds to suspect ML/TF
-(c) There is no monetary threshold — all suspicious transactions must be reported regardless of amount
+(c) There is no monetary threshold - all suspicious transactions must be reported regardless of amount
 
 44.2 Failure to file STRs: Fine not exceeding KES 5,000,000 or imprisonment for a term not exceeding 3 years, or both.
 

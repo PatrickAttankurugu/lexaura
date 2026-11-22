@@ -1,56 +1,48 @@
 #!/bin/bash
-set -e
+# Deploy LEXAURA on a server that already has the repository cloned.
+#
+# The workflow is push, then pull: commit and push from your machine, then run
+# this script on the server. Nothing is copied to the server by hand.
+#
+#   ssh <server> "cd /opt/lexaura && ./scripts/deploy.sh"
+#
+# First-time setup on the server (once):
+#   sudo apt-get install -y docker.io docker-compose-v2 nginx
+#   git clone https://github.com/PatrickAttankurugu/lexaura.git /opt/lexaura
+#   cp /opt/lexaura/.env.example /opt/lexaura/.env   # then set GOOGLE_API_KEY and ADMIN_API_KEY
+#   sudo cp /opt/lexaura/nginx/lexaura.conf /etc/nginx/sites-available/lexaura
+#   sudo ln -sf /etc/nginx/sites-available/lexaura /etc/nginx/sites-enabled/lexaura
+#   sudo nginx -t && sudo systemctl reload nginx
+set -euo pipefail
 
-echo "=== LEXAURA Deployment Script ==="
-echo "Target: DigitalOcean Droplet (Ubuntu 22.04)"
+cd "$(dirname "$0")/.."
 
-# Step 1: System setup
-echo "[1/7] Installing system dependencies..."
-apt-get update -qq
-apt-get install -y docker.io docker-compose nginx certbot python3-certbot-nginx curl
-
-# Step 2: Start Docker
-systemctl start docker
-systemctl enable docker
-
-# Step 3: Clone/update code
-echo "[2/7] Setting up application..."
-mkdir -p /opt/lexaura
-cd /opt/lexaura
-
-# Step 4: Set up env
-echo "[3/7] Configuring environment..."
 if [ ! -f .env ]; then
-    cp .env.example .env
-    echo "Edit /opt/lexaura/.env with your GOOGLE_API_KEY before continuing"
-    echo "Run: nano /opt/lexaura/.env"
+    echo "Missing .env. Copy .env.example to .env and set GOOGLE_API_KEY first." >&2
     exit 1
 fi
 
-# Step 5: Build and start
-echo "[4/7] Building Docker containers..."
-docker-compose build
-docker-compose up -d
+echo "[1/4] Pulling the latest code"
+git pull --ff-only
 
-# Step 6: Wait for containers, then run ingestion
-echo "[5/7] Waiting for services to start..."
-sleep 15
+echo "[2/4] Building and starting containers"
+docker compose up -d --build
 
-echo "[6/7] Running document ingestion pipeline..."
-docker-compose exec app python scripts/ingest.py
+echo "[3/4] Waiting for the app (the first start ingests and embeds the corpus)"
+status=""
+for _ in $(seq 1 90); do
+    status=$(curl -fsS http://127.0.0.1:8080/health 2>/dev/null | sed -n 's/.*"status":"\([a-z]*\)".*/\1/p' || true)
+    if [ "$status" = "ok" ]; then
+        break
+    fi
+    sleep 10
+done
 
-# Step 7: Setup Nginx
-echo "[7/7] Configuring Nginx..."
-cp nginx/lexaura.conf /etc/nginx/sites-available/lexaura
-ln -sf /etc/nginx/sites-available/lexaura /etc/nginx/sites-enabled/
-nginx -t
-systemctl reload nginx
-
-echo ""
-echo "=== DEPLOYMENT COMPLETE ==="
-echo "LEXAURA is running at http://$(curl -s ifconfig.me)"
-echo "API docs: http://$(curl -s ifconfig.me)/docs"
-echo ""
-echo "Next steps:"
-echo "1. Point your domain to $(curl -s ifconfig.me)"
-echo "2. Run: certbot --nginx -d yourdomain.com"
+echo "[4/4] Health"
+curl -fsS http://127.0.0.1:8080/health || true
+echo
+if [ "$status" != "ok" ]; then
+    echo "The app did not report ok. Check: docker compose logs app" >&2
+    exit 1
+fi
+echo "Deployed."

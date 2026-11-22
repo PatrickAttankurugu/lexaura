@@ -1,10 +1,10 @@
 """Document loading from PDFs, web sources, and local files.
 
 Supports three source types:
-- Remote PDFs (https://) — downloaded with retry logic and browser headers
-- Local PDFs (local://) — read from disk, with OCR text fallback for scanned docs
-- Local pre-extracted text (local-text://) — read directly as UTF-8 text
-- HTML pages — downloaded and stripped of tags
+- Remote PDFs (https://) - downloaded with retry logic and browser headers
+- Local PDFs (local://) - read from disk, with OCR text fallback for scanned docs
+- Local pre-extracted text (local-text://): read directly as UTF-8 text
+- HTML pages - downloaded and stripped of tags
 
 Many African regulatory PDFs are scanned images without a text layer.
 When a local PDF yields no text, the loader automatically looks for a
@@ -14,11 +14,14 @@ companion `_ocr.txt` file containing pre-extracted OCR text.
 import io
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
-import fitz
 import httpx
+import pymupdf
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from backend.config import settings
+from backend.ingestion.chunker import Page
 from backend.utils.logger import get_logger
 
 logger = get_logger("loader")
@@ -26,7 +29,7 @@ logger = get_logger("loader")
 # Base directory for resolving local:// paths
 _BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Browser-like headers — required by many government sites that block bots
+# Browser-like headers - required by many government sites that block bots
 _HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -37,16 +40,14 @@ _HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
 }
 
-# Domains with known SSL certificate issues — skip verification
-_SSL_SKIP_DOMAINS = {"frc.go.ke"}
+# Hosts with a known broken certificate chain. Verification is skipped for these
+# exact hosts only (public regulatory PDFs, read-only, no credentials sent).
+_SSL_SKIP_HOSTS = {"frc.go.ke", "www.frc.go.ke"}
 
 
 def _should_skip_ssl(url: str) -> bool:
-    """Check if a URL's domain has known SSL issues."""
-    for domain in _SSL_SKIP_DOMAINS:
-        if domain in url:
-            return True
-    return False
+    """True when the URL's host is on the broken-certificate allowlist."""
+    return (urlparse(url).hostname or "").lower() in _SSL_SKIP_HOSTS
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
@@ -75,13 +76,21 @@ async def download_html(url: str) -> str:
         return response.text
 
 
+_PAGE_SEPARATOR = "\n\n"
+
+
+def extract_pages_from_pdf(pdf_bytes: bytes) -> list[Page]:
+    """Extract text page by page so every chunk can cite its page number."""
+    pages: list[Page] = []
+    with pymupdf.open(stream=io.BytesIO(pdf_bytes), filetype="pdf") as doc:
+        for number, page in enumerate(doc, start=1):
+            pages.append(Page(number=number, text=page.get_text()))
+    return pages
+
+
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
-    """Extract text content from PDF bytes using PyMuPDF."""
-    text_parts: list[str] = []
-    with fitz.open(stream=io.BytesIO(pdf_bytes), filetype="pdf") as doc:
-        for page in doc:
-            text_parts.append(page.get_text())
-    return "\n\n".join(text_parts)
+    """Extract the full text of a PDF as one string."""
+    return _PAGE_SEPARATOR.join(p.text for p in extract_pages_from_pdf(pdf_bytes))
 
 
 def extract_text_from_html(html: str) -> str:
@@ -123,55 +132,63 @@ def _load_ocr_fallback(pdf_path: str) -> str | None:
     return None
 
 
-async def load_document(url: str, title: str, doc_type: str = "pdf") -> str | None:
-    """Load a document from URL, local path, or HTML and extract text.
+def _total_chars(pages: list[Page]) -> int:
+    return sum(len(p.text.strip()) for p in pages)
+
+
+async def load_pages(url: str, title: str, doc_type: str = "pdf") -> list[Page] | None:
+    """Load a document and return its text as pages.
 
     Args:
-        url: The document URL, local:// path, or local-text:// path.
+        url: An https:// URL, a local:// path or a local-text:// path.
         title: Document title for logging.
-        doc_type: Either "pdf", "html", or "text".
+        doc_type: "pdf", "html" or "text".
 
     Returns:
-        Extracted text or None if loading fails.
+        A list of pages, or None when the document cannot be loaded. PDF pages
+        carry their page number; text, HTML and OCR sources are a single
+        unnumbered page.
     """
     try:
         is_local = url.startswith("local://")
         is_local_text = url.startswith("local-text://")
-        logger.info(
-            "loading_document",
-            title=title,
-            url=url,
-            doc_type=doc_type,
-            local=is_local or is_local_text,
-        )
+        if settings.ingest_offline and not (is_local or is_local_text):
+            logger.info("skipping_remote_document_offline", title=title)
+            return None
+        logger.info("loading_document", title=title, url=url, doc_type=doc_type)
 
         if is_local_text or doc_type == "text":
-            # Pre-extracted text file (e.g. from OCR)
             full_path = _resolve_local_path(url)
             if not full_path.exists():
                 raise FileNotFoundError(f"Local text file not found: {full_path}")
-            text = full_path.read_text(encoding="utf-8")
+            pages = [Page(number=None, text=full_path.read_text(encoding="utf-8"))]
         elif doc_type == "html":
-            html = await download_html(url)
-            text = extract_text_from_html(html)
+            pages = [Page(number=None, text=extract_text_from_html(await download_html(url)))]
         elif is_local:
-            pdf_bytes = load_local_pdf(url)
-            text = extract_text_from_pdf(pdf_bytes)
-            # If PDF is scanned (no text layer), try OCR fallback
-            if len(text.strip()) < 100:
+            pages = extract_pages_from_pdf(load_local_pdf(url))
+            # A scanned PDF has no text layer: use the pre-extracted OCR text.
+            if _total_chars(pages) < 100:
                 ocr_text = _load_ocr_fallback(url)
                 if ocr_text:
-                    text = ocr_text
+                    pages = [Page(number=None, text=ocr_text)]
         else:
-            pdf_bytes = await download_pdf(url)
-            text = extract_text_from_pdf(pdf_bytes)
+            pages = extract_pages_from_pdf(await download_pdf(url))
 
-        if len(text.strip()) < 100:
-            logger.warning("document_too_short", title=title, length=len(text))
+        chars = _total_chars(pages)
+        if chars < 100:
+            logger.warning("document_too_short", title=title, length=chars)
             return None
 
-        logger.info("document_loaded", title=title, chars=len(text))
-        return text
+        logger.info("document_loaded", title=title, chars=chars, pages=len(pages))
+        return pages
     except Exception as e:
         logger.error("document_load_failed", title=title, error=str(e))
         return None
+
+
+async def load_document(url: str, title: str, doc_type: str = "pdf") -> str | None:
+    """Load a document and return its text as one string (None on failure)."""
+    pages = await load_pages(url, title, doc_type)
+    if pages is None:
+        return None
+    return _PAGE_SEPARATOR.join(p.text for p in pages)

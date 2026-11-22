@@ -4,7 +4,6 @@ These tests exercise the model-independent parts (score application, ordering,
 truncation, edge cases) so they run fast without loading the cross-encoder.
 """
 
-import math
 
 from backend.retrieval.reranker import _sigmoid, apply_rerank_scores
 

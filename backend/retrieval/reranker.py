@@ -1,4 +1,4 @@
-"""Cross-encoder reranker — the second stage of LEXAURA's two-stage retrieval.
+"""Cross-encoder reranker: the second stage of LEXAURA's two-stage retrieval.
 
 The bi-encoder retriever (all-MiniLM-L6-v2) cheaply fetches a pool of candidate
 chunks. This module re-scores that pool with a cross-encoder
@@ -13,6 +13,7 @@ into pure functions so it can be unit-tested without loading the transformer.
 from __future__ import annotations
 
 import math
+import threading
 
 from backend.config import settings
 from backend.utils.logger import get_logger
@@ -20,6 +21,7 @@ from backend.utils.logger import get_logger
 logger = get_logger("reranker")
 
 _model = None  # lazily loaded CrossEncoder
+_model_lock = threading.Lock()
 
 
 def _sigmoid(x: float) -> float:
@@ -55,25 +57,24 @@ def apply_rerank_scores(
 
 def _get_model():
     global _model
-    if _model is None:
-        from sentence_transformers import CrossEncoder
+    with _model_lock:
+        if _model is None:
+            from sentence_transformers import CrossEncoder
 
-        logger.info("loading_reranker_model", model=settings.reranker_model)
-        _model = CrossEncoder(settings.reranker_model)
-        logger.info("reranker_model_loaded", model=settings.reranker_model)
-    return _model
+            logger.info("loading_reranker_model", model=settings.reranker_model)
+            _model = CrossEncoder(settings.reranker_model)
+        return _model
 
 
 def rerank(question: str, candidates: list[dict], top_k: int) -> list[dict]:
     """Rerank candidate chunks against the question with the cross-encoder.
 
-    Falls back gracefully: if reranking is disabled or the model fails to load,
-    returns the candidates truncated to top_k in their existing order.
+    The caller decides whether reranking is on. If the model fails to load or
+    score, the candidates come back truncated to top_k in their existing order
+    and without a ``rerank_score``, which the retriever treats as "not reranked".
     """
     if not candidates:
         return []
-    if not settings.rerank_enabled:
-        return candidates[:top_k]
 
     try:
         model = _get_model()

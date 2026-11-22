@@ -5,9 +5,7 @@ These tests do NOT require a running server or Qdrant instance.
 
 import pytest
 
-
-# ─── Category Classification ────────────────────────────────────────────────
-
+# --- Category Classification ------------------------------------------------
 from backend.generation.generator import classify_query
 
 
@@ -33,7 +31,7 @@ def test_classify_query(question: str, expected: str):
     assert result == expected, f"Expected '{expected}' for '{question}', got '{result}'"
 
 
-# ─── Chunking ────────────────────────────────────────────────────────────────
+# --- Chunking ----------------------------------------------------------------
 
 from backend.ingestion.chunker import chunk_document
 
@@ -73,7 +71,7 @@ def test_chunk_document_empty_text():
     assert len(chunks) == 0
 
 
-# ─── Context Building ───────────────────────────────────────────────────────
+# --- Context Building -------------------------------------------------------
 
 from backend.generation.generator import build_context
 
@@ -84,55 +82,70 @@ def test_build_context():
         {"source_title": "Doc B", "country": "Ghana", "year": 2018, "text": "Content B"},
     ]
     ctx = build_context(sources)
-    assert "[Source 1: Doc A (Nigeria, 2022)]" in ctx
-    assert "[Source 2: Doc B (Ghana, 2018)]" in ctx
+    assert "[1] Doc A (Nigeria, 2022)" in ctx
+    assert "[2] Doc B (Ghana, 2018)" in ctx
     assert "Content A" in ctx
     assert "Content B" in ctx
-    assert "---" in ctx
 
 
-# ─── Keyword Scoring ────────────────────────────────────────────────────────
+def test_build_context_shows_locator_and_provenance():
+    sources = [
+        {
+            "source_title": "Doc A", "country": "Nigeria", "year": 2022, "text": "Content A",
+            "page": 14, "section": "Section 12", "provenance": "synthetic_fallback",
+        },
+    ]
+    ctx = build_context(sources, start=3)
+    assert ctx.startswith("[3] Doc A (Nigeria, 2022) | Section 12, p. 14")
+    assert "synthetic summary" in ctx
 
-from backend.retrieval.retriever import _tokenize, _keyword_score
+
+# --- Keyword Scoring --------------------------------------------------------
+
+from backend.retrieval.bm25 import BM25Index, tokenize
 
 
 def test_tokenize_removes_stop_words():
-    tokens = _tokenize("What are the KYC requirements for banks in Nigeria?")
+    tokens = tokenize("What are the KYC requirements for banks in Nigeria?")
     assert "what" not in tokens
-    assert "are" not in tokens
     assert "the" not in tokens
-    assert "kyc" in tokens
-    assert "requirements" in tokens
-    assert "banks" in tokens
-    assert "nigeria" in tokens
+    assert {"kyc", "requirements", "banks", "nigeria"} <= set(tokens)
 
 
 def test_tokenize_lowercases():
-    tokens = _tokenize("CBN AML Regulations")
-    assert "cbn" in tokens
-    assert "aml" in tokens
+    assert {"cbn", "aml"} <= set(tokenize("CBN AML Regulations"))
 
 
-def test_keyword_score_relevant():
-    query_tokens = _tokenize("KYC requirements Nigeria banks")
-    text = "The KYC requirements for banks in Nigeria include BVN verification and customer due diligence."
-    score = _keyword_score(query_tokens, text)
-    assert score > 0
+def _toy_index() -> BM25Index:
+    return BM25Index([
+        {"id": "a", "country": "Nigeria", "text": "The KYC requirements for banks in Nigeria include BVN verification."},
+        {"id": "b", "country": "Ghana", "text": "Accountable institutions in Ghana file suspicious transaction reports with the FIC."},
+        {"id": "c", "country": "Nigeria", "text": "The weather in Lagos is warm for most of the year."},
+    ])
 
 
-def test_keyword_score_irrelevant():
-    query_tokens = _tokenize("KYC requirements Nigeria banks")
-    text = "The weather in Paris is lovely this time of year."
-    score = _keyword_score(query_tokens, text)
-    assert score == 0.0
+def test_bm25_ranks_relevant_document_first():
+    hits = _toy_index().search("KYC requirements Nigeria banks")
+    assert hits[0][0]["id"] == "a"
+    assert hits[0][1] > 0
 
 
-def test_keyword_score_empty():
-    assert _keyword_score([], "some text") == 0.0
-    assert _keyword_score(["kyc"], "") == 0.0
+def test_bm25_finds_exact_term_anywhere_in_corpus():
+    hits = _toy_index().search("FIC")
+    assert [h[0]["id"] for h in hits] == ["b"]
 
 
-# ─── Source Deduplication ────────────────────────────────────────────────────
+def test_bm25_country_filter():
+    hits = _toy_index().search("suspicious transaction reports", country="Nigeria")
+    assert all(h[0]["country"] == "Nigeria" for h in hits)
+
+
+def test_bm25_no_match_and_empty_index():
+    assert _toy_index().search("zzzz qqqq") == []
+    assert BM25Index([]).search("kyc") == []
+
+
+# --- Source Deduplication ----------------------------------------------------
 
 from backend.retrieval.retriever import _deduplicate_sources
 
@@ -163,9 +176,9 @@ def test_deduplicate_preserves_diversity():
     assert titles == {"Doc A", "Doc B", "Doc C"}
 
 
-# ─── Jurisdiction Validation ─────────────────────────────────────────────────
+# --- Jurisdiction Validation -------------------------------------------------
 
-from backend.retrieval.retriever import VALID_JURISDICTIONS, JURISDICTION_MAP
+from backend.retrieval.retriever import JURISDICTION_MAP, VALID_JURISDICTIONS
 
 
 def test_valid_jurisdictions():
@@ -183,7 +196,7 @@ def test_jurisdiction_map_values():
     assert JURISDICTION_MAP["international"] == "International"
 
 
-# ─── Fallback Content ───────────────────────────────────────────────────────
+# --- Fallback Content -------------------------------------------------------
 
 from backend.data.fallback_content import FALLBACK_DOCUMENTS
 
@@ -212,7 +225,7 @@ def test_fallback_covers_key_jurisdictions():
     assert "International" in countries
 
 
-# ─── Regulatory Sources ─────────────────────────────────────────────────────
+# --- Regulatory Sources -----------------------------------------------------
 
 from backend.data.regulatory_sources import REGULATORY_DOCS
 
@@ -228,7 +241,7 @@ def test_regulatory_docs_structure():
         assert isinstance(doc["year"], int)
 
 
-# ─── Prompts ─────────────────────────────────────────────────────────────────
+# --- Prompts -----------------------------------------------------------------
 
 from backend.generation.prompts import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
 
@@ -258,10 +271,11 @@ def test_user_prompt_template_formats():
     assert "test context" in prompt
 
 
-# ─── Pydantic Models ────────────────────────────────────────────────────────
+# --- Pydantic Models --------------------------------------------------------
 
-from backend.models import QueryRequest, QueryResponse, SourceDocument, HealthResponse
 from pydantic import ValidationError
+
+from backend.models import HealthResponse, QueryRequest, SourceDocument
 
 
 def test_query_request_valid():
@@ -298,13 +312,14 @@ def test_source_document():
 
 def test_health_response():
     h = HealthResponse(
-        status="ok", documents_indexed=100, model="gemini-2.5-flash",
-        vector_db="qdrant", environment="development",
+        status="ok", documents_indexed=40, chunks_indexed=7000, model="gemini-2.5-flash",
+        llm_configured=True, vector_db="qdrant", vector_db_mode="embedded",
+        environment="development", version="3.0.0",
     )
     assert h.status == "ok"
 
 
-# ─── Config ──────────────────────────────────────────────────────────────────
+# --- Config ------------------------------------------------------------------
 
 from backend.config import settings
 
@@ -312,7 +327,7 @@ from backend.config import settings
 def test_settings_defaults():
     assert settings.qdrant_port == 6333
     assert settings.vector_size == 384
-    assert settings.chunk_size == 800
+    assert settings.chunk_size == 900
     assert settings.chunk_overlap == 150
     assert settings.top_k == 5
     assert settings.max_question_length == 500
@@ -320,7 +335,7 @@ def test_settings_defaults():
     assert settings.collection_name == "lexaura_regulations"
 
 
-# ─── Risk Classification ────────────────────────────────────────────────────
+# --- Risk Classification ----------------------------------------------------
 
 from backend.generation.generator import classify_risk
 
@@ -344,7 +359,7 @@ def test_classify_risk(question: str, expected: str):
     assert result == expected, f"Expected '{expected}' for '{question}', got '{result}'"
 
 
-# ─── Confidence Scoring ─────────────────────────────────────────────────────
+# --- Confidence Scoring -----------------------------------------------------
 
 from backend.generation.generator import compute_confidence
 
@@ -355,7 +370,7 @@ def test_compute_confidence_high():
         {"source_title": "Doc B", "country": "Nigeria", "year": 2020, "relevance_score": 0.85},
         {"source_title": "Doc C", "country": "Nigeria", "year": 2021, "relevance_score": 0.75},
     ]
-    answer = "Under Section 3 of the Act 2022, banks must comply with Regulation 5. The CBN requires NGN 500,000 threshold per R.10 guidelines."
+    answer = "Banks must verify identity [1]. Records are kept for five years [2]. PEPs need senior approval [1][3]. Reports go to the NFIU [2]. Thresholds apply [3]. Training is required [1]. Audits are annual [2]."
     result = compute_confidence("KYC requirements in Nigeria", sources, answer, "nigeria")
     assert result["level"] == "high"
     assert result["overall"] >= 0.7
@@ -376,11 +391,11 @@ def test_compute_confidence_no_citations():
     sources = [
         {"source_title": "Doc A", "country": "Ghana", "year": 2020, "relevance_score": 0.3},
     ]
-    result = compute_confidence("Something", sources, "A vague answer with no specifics.", "ghana")
+    result = compute_confidence("Something", sources, "A vague answer with no citations.", "ghana")
     assert result["citation_density"] == 0.0
 
 
-# ─── Follow-up Generation ───────────────────────────────────────────────────
+# --- Follow-up Generation ---------------------------------------------------
 
 from backend.generation.generator import generate_follow_ups
 
@@ -412,7 +427,7 @@ def test_follow_ups_unknown_category():
     assert len(result) > 0
 
 
-# ─── Query Expansion ────────────────────────────────────────────────────────
+# --- Query Expansion --------------------------------------------------------
 
 from backend.retrieval.retriever import expand_query
 
@@ -441,9 +456,9 @@ def test_expand_query_multiple_terms():
     assert "politically exposed person" in expanded.lower()
 
 
-# ─── Comparison Models ──────────────────────────────────────────────────────
+# --- Comparison Models ------------------------------------------------------
 
-from backend.models import CompareRequest, CompareResponse, JurisdictionComparison, ConfidenceBreakdown
+from backend.models import CompareRequest, CompareResponse, ConfidenceBreakdown
 
 
 def test_compare_request_valid():
@@ -471,10 +486,33 @@ def test_confidence_breakdown_model():
     assert cb.level == "high"
 
 
-def test_jurisdiction_comparison_model():
-    jc = JurisdictionComparison(
-        jurisdiction="nigeria", summary="Summary text",
-        key_requirements=["Req 1", "Req 2"], sources=[],
+def test_compare_response_model():
+    res = CompareResponse(
+        topic="AML", jurisdictions=["nigeria", "ghana"], synthesis="Text [1].",
+        sources=[], sources_by_jurisdiction={"nigeria": 0, "ghana": 0}, processing_time_ms=5,
     )
-    assert jc.jurisdiction == "nigeria"
-    assert len(jc.key_requirements) == 2
+    assert res.jurisdictions == ["nigeria", "ghana"]
+    assert res.grounding is None
+
+
+# --- Whole-word keyword matching ---------------------------------------------
+
+from backend.retrieval.retriever import contains_term
+
+
+def test_contains_term_rejects_substrings():
+    # "nin" is inside "opening", "str" inside "restrictions", "fic" inside "specific".
+    assert not contains_term("requirements for opening an account", "nin")
+    assert not contains_term("what restrictions apply", "str")
+    assert not contains_term("a specific rule", "fic")
+
+
+def test_contains_term_accepts_words_plurals_and_phrases():
+    assert contains_term("what are the str filing rules", "str")
+    assert contains_term("rules for peps in nigeria", "pep")
+    assert contains_term("define beneficial owner here", "beneficial owner")
+
+
+def test_expand_query_does_not_fire_on_substrings():
+    question = "What are the requirements for opening a specific account?"
+    assert expand_query(question) == question

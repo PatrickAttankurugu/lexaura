@@ -1,0 +1,31 @@
+[project]
+name = "lexaura"
+version = "3.0.0"
+description = "Grounded question answering over African financial regulation."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "integration: needs a running LEXAURA server (set LEXAURA_URL)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["backend/data/fallback_content.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # long lines are allowed in prompts and tests
+    "B008",  # FastAPI uses call defaults such as Header(...)
+    "B905",  # zip() here pairs lists built together, so they are equal length
+    "UP042", # the str + Enum form is kept for JSON-friendly values
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+"scripts/*" = ["E402"]
+"backend/mcp_server.py" = ["E402"]

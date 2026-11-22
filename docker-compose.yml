@@ -1,10 +1,8 @@
 services:
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.12.4
     container_name: lexaura_qdrant
-    ports:
-      - "6335:6333"
-      - "6336:6334"
+    # No published ports: only the app container talks to Qdrant.
     volumes:
       - qdrant_storage:/qdrant/storage
     restart: unless-stopped
@@ -13,22 +11,24 @@ services:
     build: .
     container_name: lexaura_app
     ports:
-      - "8080:8000"
+      # Bound to localhost; nginx on the host is the public entry point.
+      - "127.0.0.1:8080:8000"
     environment:
       - GOOGLE_API_KEY=${GOOGLE_API_KEY}
-      # LLM_MODEL is overridable via .env. The free tier of gemini-2.5-flash is
-      # capped at 20 requests/day, which is too low for a public demo, so the
-      # deployed default is gemini-2.5-flash-lite (much higher free daily quota).
+      # The free tier of gemini-2.5-flash allows about 20 requests a day, which a
+      # public demo exhausts quickly. flash-lite has a higher free quota. When
+      # the quota runs out the app answers extractively instead of failing.
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash-lite}
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+      - QDRANT_PATH=
       - QDRANT_HOST=qdrant
       - QDRANT_PORT=6333
+      - TRUST_PROXY=true
       - ENVIRONMENT=production
     depends_on:
       - qdrant
-    volumes:
-      - model_cache:/app/.cache
     restart: unless-stopped
 
 volumes:
   qdrant_storage:
-  model_cache:

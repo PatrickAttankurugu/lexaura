@@ -1,38 +1,45 @@
-"""Sentence transformer embedding wrapper."""
+"""Sentence-transformer embedding wrapper.
 
-from sentence_transformers import SentenceTransformer
+The model import is lazy so modules that only need the pure-Python parts of the
+pipeline (and the unit tests) do not pay for loading torch.
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Any
 
 from backend.config import settings
 from backend.utils.logger import get_logger
 
 logger = get_logger("embedder")
 
-_model: SentenceTransformer | None = None
+_model: Any = None
+_model_lock = threading.Lock()
 
 
-def get_model() -> SentenceTransformer:
-    """Get or initialize the embedding model (singleton)."""
+def get_model() -> Any:
+    """Get or initialise the embedding model (thread-safe singleton)."""
     global _model
-    if _model is None:
-        logger.info("loading_embedding_model", model=settings.embedding_model)
-        _model = SentenceTransformer(settings.embedding_model)
-        logger.info("embedding_model_loaded", model=settings.embedding_model)
-    return _model
+    with _model_lock:
+        if _model is None:
+            from sentence_transformers import SentenceTransformer
+
+            logger.info("loading_embedding_model", model=settings.embedding_model)
+            _model = SentenceTransformer(settings.embedding_model)
+        return _model
 
 
-def embed_texts(texts: list[str], batch_size: int = 32) -> list[list[float]]:
-    """Generate embeddings for a list of texts in batches."""
-    model = get_model()
-    all_embeddings: list[list[float]] = []
-    for i in range(0, len(texts), batch_size):
-        batch = texts[i : i + batch_size]
-        embeddings = model.encode(batch, show_progress_bar=False)
-        all_embeddings.extend(embeddings.tolist())
-        logger.info("batch_embedded", batch_start=i, batch_size=len(batch))
-    return all_embeddings
+def embed_texts(texts: list[str], batch_size: int = 64) -> list[list[float]]:
+    """Embed a list of texts in batches. Vectors are L2-normalised."""
+    if not texts:
+        return []
+    vectors = get_model().encode(
+        texts, batch_size=batch_size, show_progress_bar=False, normalize_embeddings=True
+    )
+    return vectors.tolist()
 
 
 def embed_query(text: str) -> list[float]:
-    """Generate embedding for a single query text."""
-    model = get_model()
-    return model.encode(text, show_progress_bar=False).tolist()
+    """Embed a single query text."""
+    return get_model().encode(text, show_progress_bar=False, normalize_embeddings=True).tolist()

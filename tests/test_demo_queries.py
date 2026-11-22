@@ -9,7 +9,14 @@ import os
 import httpx
 import pytest
 
-BASE_URL = os.getenv("LEXAURA_URL", "http://localhost:8000")
+BASE_URL = os.getenv("LEXAURA_URL", "")
+
+# Skipped unless LEXAURA_URL is set: these need a populated index and spend
+# real LLM quota.  LEXAURA_URL=http://localhost:8000 pytest tests/test_demo_queries.py
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not BASE_URL, reason="set LEXAURA_URL to run the live smoke tests"),
+]
 
 DEMO_QUERIES = [
     {

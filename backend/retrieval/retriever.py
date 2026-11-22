@@ -1,16 +1,30 @@
-"""Hybrid search retriever combining dense vector search with keyword re-ranking."""
+"""Two-stage hybrid retrieval.
+
+Stage 1 runs two independent retrievers over the whole corpus:
+
+* dense: bi-encoder embeddings in Qdrant (semantic similarity)
+* lexical: Okapi BM25 over the same chunks (exact terms, numbers, acronyms)
+
+Their ranked lists are merged with Reciprocal Rank Fusion, which combines
+*ranks* and so needs no score normalisation between a cosine similarity and an
+unbounded BM25 score.
+
+Stage 2 re-scores the fused shortlist with a cross-encoder. The cross-encoder
+score is the one shown to the user and the one the abstention gate reads: when
+even the best passage is judged irrelevant, the pipeline declines to answer.
+"""
+
+from __future__ import annotations
 
 import asyncio
 import math
 import re
-from collections import Counter
-from functools import partial
-
-from qdrant_client.models import Filter, FieldCondition, MatchValue
+import threading
+import time
+from dataclasses import dataclass, field
 
 from backend.config import settings
-from backend.ingestion.embedder import embed_query
-from backend.retrieval.vector_store import get_qdrant_client
+from backend.retrieval.bm25 import get_bm25_index, tokenize
 from backend.utils.logger import get_logger
 
 logger = get_logger("retriever")
@@ -25,14 +39,14 @@ JURISDICTION_MAP: dict[str, str | None] = {
 }
 
 VALID_JURISDICTIONS = frozenset(JURISDICTION_MAP.keys())
+VALID_MODES = frozenset({"hybrid", "dense", "bm25"})
 
-# Hybrid retrieval weights: how much dense vector similarity vs. keyword (BM25-style)
-# score contribute to the first-stage candidate ranking before reranking.
-VECTOR_WEIGHT = 0.7
-KEYWORD_WEIGHT = 0.3
+# Embedded Qdrant is a single in-process store; serialise access to it.
+_embedded_lock = threading.Lock()
 
-# Regulatory synonym expansion — maps abbreviations and common terms to their
-# full forms so that queries match chunks using different terminology.
+# Regulatory synonym expansion: abbreviations and their full forms, so a query
+# written one way still matches a passage written the other way. Applied to the
+# lexical (BM25) query only; the dense retriever already handles paraphrase.
 REGULATORY_SYNONYMS: dict[str, list[str]] = {
     "kyc": ["know your customer", "customer due diligence", "cdd", "customer identification", "cip"],
     "aml": ["anti-money laundering", "money laundering prevention", "ml/tf"],
@@ -61,37 +75,31 @@ REGULATORY_SYNONYMS: dict[str, list[str]] = {
     "mobile money": ["mobile financial services", "mfs", "e-money", "electronic money"],
 }
 
-# Common regulatory stop words to ignore in keyword scoring
-_STOP_WORDS = frozenset(
-    "the a an is are was were be been being have has had do does did will would "
-    "shall should may might can could of in to for on with at by from as into "
-    "through during before after above below between and or but not no nor so "
-    "yet both either neither each every all any few more most other some such "
-    "what which who whom this that these those it its".split()
-)
 
+def contains_term(text_lower: str, term: str) -> bool:
+    """Whole-word (or whole-phrase) match, tolerant of a plural "s".
 
-def _tokenize(text: str) -> list[str]:
-    """Simple whitespace + punctuation tokenizer, lowercased, stop words removed."""
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return [w for w in words if w not in _STOP_WORDS and len(w) > 1]
+    Substring matching is wrong for short acronyms: "nin" is inside "opening",
+    "str" inside "restrictions", "fic" inside "specific".
+    """
+    return re.search(rf"(?<![a-z0-9]){re.escape(term)}s?(?![a-z0-9])", text_lower) is not None
 
 
 def expand_query(question: str) -> str:
-    """Expand a query with regulatory synonyms for better retrieval coverage.
+    """Expand a query with regulatory synonyms for better lexical coverage.
 
-    For example, 'KYC requirements' becomes
-    'KYC know your customer customer due diligence cdd requirements'.
+    'KYC requirements' becomes
+    'KYC requirements know your customer customer due diligence cdd ...'.
     """
     question_lower = question.lower()
     expansions: list[str] = []
 
     for term, synonyms in REGULATORY_SYNONYMS.items():
-        if term in question_lower:
+        if contains_term(question_lower, term):
             expansions.extend(synonyms)
         else:
             for syn in synonyms:
-                if syn in question_lower:
+                if contains_term(question_lower, syn):
                     expansions.append(term)
                     expansions.extend(s for s in synonyms if s != syn)
                     break
@@ -101,184 +109,273 @@ def expand_query(question: str) -> str:
     return question
 
 
-def _keyword_score(query_tokens: list[str], text: str) -> float:
-    """Compute a simple BM25-inspired keyword relevance score."""
-    doc_tokens = _tokenize(text)
-    if not doc_tokens or not query_tokens:
-        return 0.0
+def rrf_fuse(rankings: list[list[str]], k: int = 60) -> dict[str, float]:
+    """Reciprocal Rank Fusion over several ranked ID lists.
 
-    doc_freq = Counter(doc_tokens)
-    doc_len = len(doc_tokens)
-    avg_dl = 500  # approximate average chunk length in tokens
-    k1 = 1.5
-    b = 0.75
-
-    score = 0.0
-    for qt in query_tokens:
-        tf = doc_freq.get(qt, 0)
-        if tf == 0:
-            continue
-        numerator = tf * (k1 + 1)
-        denominator = tf + k1 * (1 - b + b * doc_len / avg_dl)
-        score += numerator / denominator
-
-    return score / len(query_tokens) if query_tokens else 0.0
+    score(d) = sum over lists of 1 / (k + rank(d)), rank starting at 1. A
+    document missing from a list simply contributes nothing for that list.
+    """
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, doc_id in enumerate(ranking, start=1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
+    return scores
 
 
 def _deduplicate_sources(candidates: list[dict], top_k: int) -> list[dict]:
-    """Remove near-duplicate chunks from the same document."""
+    """Cap chunks per document so one long document cannot fill the result."""
     seen_titles: dict[str, int] = {}
+    seen_texts: set[str] = set()
     max_per_doc = max(2, math.ceil(top_k * 0.6))
     deduped = []
     for c in candidates:
+        text_key = c.get("text", "")[:200]
+        if text_key and text_key in seen_texts:
+            continue
         title = c["source_title"]
+        if seen_titles.get(title, 0) >= max_per_doc:
+            continue
         seen_titles[title] = seen_titles.get(title, 0) + 1
-        if seen_titles[title] <= max_per_doc:
-            deduped.append(c)
+        seen_texts.add(text_key)
+        deduped.append(c)
         if len(deduped) >= top_k:
             break
     return deduped
 
 
-def _retrieve_sync(
-    question: str, jurisdiction: str, top_k: int, with_trace: bool = False
-) -> list[dict] | tuple[list[dict], dict]:
-    """Synchronous retrieval logic (run in thread pool).
+def _candidate(payload: dict, point_id: str) -> dict:
+    return {
+        "id": point_id,
+        "text": payload.get("text", ""),
+        "source_title": payload.get("source_title", "Unknown"),
+        "regulatory_body": payload.get("regulatory_body", "Unknown"),
+        "country": payload.get("country", "Unknown"),
+        "year": payload.get("year", 0),
+        "category": payload.get("category", ""),
+        "url": payload.get("url", ""),
+        "provenance": payload.get("provenance", "official_document"),
+        "page": payload.get("page"),
+        "section": payload.get("section"),
+        "dense_score": None,
+        "dense_rank": None,
+        "bm25_score": None,
+        "bm25_rank": None,
+        "rrf_score": 0.0,
+        "rerank_score": None,
+        "relevance_score": 0.0,
+    }
 
-    When ``with_trace`` is set, also returns a trace dict exposing the pipeline
-    internals (expanded query, per-candidate dense/keyword/rerank scores, what was
-    selected) for the "behind the scenes" transparency view.
-    """
+
+@dataclass
+class RetrievalResult:
+    """Everything one retrieval pass produced."""
+
+    sources: list[dict]
+    abstain: bool = False
+    top_score: float | None = None
+    timings_ms: dict[str, int] = field(default_factory=dict)
+    trace: dict | None = None
+
+
+def _dense_search(question: str, country: str | None, limit: int) -> list[tuple[dict, str, float]]:
+    from qdrant_client.models import FieldCondition, Filter, MatchValue
+
+    from backend.ingestion.embedder import embed_query
+    from backend.retrieval.vector_store import get_qdrant_client
+
+    query_filter = None
+    if country:
+        query_filter = Filter(must=[FieldCondition(key="country", match=MatchValue(value=country))])
+    vector = embed_query(question)
     client = get_qdrant_client()
+
+    def _query():
+        return client.query_points(
+            collection_name=settings.collection_name,
+            query=vector,
+            query_filter=query_filter,
+            limit=limit,
+            with_payload=True,
+        ).points
+
+    if settings.qdrant_path:
+        with _embedded_lock:
+            points = _query()
+    else:
+        points = _query()
+    return [(p.payload or {}, str(p.id), float(p.score)) for p in points]
+
+
+def retrieve_full(
+    question: str,
+    jurisdiction: str = "all",
+    top_k: int = 5,
+    *,
+    mode: str | None = None,
+    rerank: bool | None = None,
+    with_trace: bool = False,
+) -> RetrievalResult:
+    """Run the full retrieval pipeline (synchronous; call from a worker thread).
+
+    ``mode`` and ``rerank`` override the configured defaults, which is how the
+    evaluation harness runs its ablation.
+    """
+    mode = mode or settings.retrieval_mode
+    if mode not in VALID_MODES:
+        raise ValueError(f"Unknown retrieval mode: {mode}")
+    use_rerank = settings.rerank_enabled if rerank is None else rerank
+    country = JURISDICTION_MAP.get(jurisdiction.lower())
+    fetch_k = max(settings.fetch_k, top_k * 4)
+    timings: dict[str, int] = {}
+    pool: dict[str, dict] = {}
+    rankings: list[list[str]] = []
     expanded = expand_query(question)
-    query_vector = embed_query(question)
-    query_tokens = _tokenize(expanded)
 
-    search_filter = None
-    country_value = JURISDICTION_MAP.get(jurisdiction.lower())
-    if country_value:
-        search_filter = Filter(
-            must=[FieldCondition(key="country", match=MatchValue(value=country_value))]
-        )
+    if mode in ("hybrid", "dense"):
+        t0 = time.perf_counter()
+        dense_ids: list[str] = []
+        for rank, (payload, point_id, score) in enumerate(_dense_search(question, country, fetch_k), start=1):
+            cand = pool.setdefault(point_id, _candidate(payload, point_id))
+            cand["dense_score"] = round(score, 4)
+            cand["dense_rank"] = rank
+            dense_ids.append(point_id)
+        rankings.append(dense_ids)
+        timings["dense_ms"] = int((time.perf_counter() - t0) * 1000)
 
-    fetch_k = min(top_k * 4, 40)
-    results = client.search(
-        collection_name=settings.collection_name,
-        query_vector=query_vector,
-        query_filter=search_filter,
-        limit=fetch_k,
-        with_payload=True,
-    )
+    if mode in ("hybrid", "bm25"):
+        t0 = time.perf_counter()
+        bm25_ids: list[str] = []
+        hits = get_bm25_index().search(expanded, top_k=fetch_k, country=country)
+        for rank, (payload, score) in enumerate(hits, start=1):
+            point_id = payload["id"]
+            cand = pool.setdefault(point_id, _candidate(payload, point_id))
+            cand["bm25_score"] = round(score, 3)
+            cand["bm25_rank"] = rank
+            bm25_ids.append(point_id)
+        rankings.append(bm25_ids)
+        timings["bm25_ms"] = int((time.perf_counter() - t0) * 1000)
 
-    candidates = []
-    for point in results:
-        payload = point.payload or {}
-        text = payload.get("text", "")
-        kw_score = _keyword_score(query_tokens, text)
-        combined = VECTOR_WEIGHT * point.score + KEYWORD_WEIGHT * kw_score
+    fused = rrf_fuse(rankings, k=settings.rrf_k)
+    best_possible = len(rankings) / (settings.rrf_k + 1) if rankings else 1.0
+    for point_id, score in fused.items():
+        pool[point_id]["rrf_score"] = round(score, 5)
+        pool[point_id]["relevance_score"] = round(score / best_possible, 4)
+    candidates = sorted(pool.values(), key=lambda c: c["rrf_score"], reverse=True)
 
-        candidates.append(
-            {
-                "text": text,
-                "source_title": payload.get("source_title", "Unknown"),
-                "regulatory_body": payload.get("regulatory_body", "Unknown"),
-                "country": payload.get("country", "Unknown"),
-                "year": payload.get("year", 0),
-                "category": payload.get("category", ""),
-                "url": payload.get("url", ""),
-                "provenance": payload.get("provenance", "official_document"),
-                "dense_score": round(point.score, 4),
-                "keyword_score": round(kw_score, 4),
-                "relevance_score": round(combined, 4),
-            }
-        )
+    abstain = False
+    top_score: float | None = None
+    if use_rerank and candidates:
+        from backend.retrieval.reranker import rerank as cross_encoder_rerank
 
-    candidates.sort(key=lambda c: c["relevance_score"], reverse=True)
+        t0 = time.perf_counter()
+        shortlist = _deduplicate_sources(candidates, top_k * 4)
+        reranked = cross_encoder_rerank(question, shortlist, len(shortlist))
+        timings["rerank_ms"] = int((time.perf_counter() - t0) * 1000)
+        was_reranked = bool(reranked) and reranked[0].get("rerank_score") is not None
+        if was_reranked:
+            for cand in reranked:
+                cand["relevance_score"] = cand["rerank_score"]
+            top_score = reranked[0]["rerank_score"]
+            abstain = settings.abstain_threshold > 0 and top_score < settings.abstain_threshold
+        ordered = reranked
+    else:
+        ordered = candidates
 
-    # Stage 2: cross-encoder reranking over the hybrid candidate pool. We rerank a
-    # diversity-capped shortlist (so a single document can't monopolize the pool),
-    # then dedup again to enforce the final per-document limit.
-    from backend.retrieval.reranker import rerank
-
-    shortlist = _deduplicate_sources(candidates, top_k * 3)
-    reranked = rerank(question, shortlist, top_k * 2)
-    retrieved = _deduplicate_sources(reranked, top_k)
+    retrieved = _deduplicate_sources(ordered, top_k)
 
     logger.info(
         "retrieval_complete",
-        question_length=len(question),
+        mode=mode,
+        rerank=use_rerank,
         jurisdiction=jurisdiction,
-        candidates_fetched=len(results),
-        reranked=len(reranked),
-        results_returned=len(retrieved),
+        candidates=len(candidates),
+        returned=len(retrieved),
+        top_score=top_score,
+        abstain=abstain,
+        **timings,
     )
 
+    trace = None
     if with_trace:
-        trace = _build_trace(question, expanded, query_tokens, candidates, reranked, retrieved)
-        return retrieved, trace
-    return retrieved
+        trace = _build_trace(question, expanded, mode, use_rerank, candidates, ordered, retrieved, timings, top_score, abstain)
+    return RetrievalResult(
+        sources=retrieved, abstain=abstain, top_score=top_score, timings_ms=timings, trace=trace
+    )
 
 
 def _build_trace(
     question: str,
     expanded: str,
-    query_tokens: list[str],
+    mode: str,
+    use_rerank: bool,
     candidates: list[dict],
-    reranked: list[dict],
+    ordered: list[dict],
     retrieved: list[dict],
+    timings: dict[str, int],
+    top_score: float | None,
+    abstain: bool,
 ) -> dict:
-    """Assemble a human-readable trace of the retrieval pipeline."""
-    rerank_by_text = {c["text"]: c.get("rerank_score") for c in reranked}
-    selected_texts = {c["text"] for c in retrieved}
-    expansion_terms = [t for t in expanded.split() if t.lower() not in question.lower()]
+    """Assemble a readable trace of the retrieval pipeline for the UI."""
+    selected_ids = {c["id"] for c in retrieved}
+    rerank_by_id = {c["id"]: c.get("rerank_score") for c in ordered}
+    question_tokens = set(tokenize(question))
+    expansion_terms = sorted(set(tokenize(expanded)) - question_tokens)
 
-    candidate_rows = []
-    for c in candidates[:12]:
-        candidate_rows.append(
-            {
-                "source_title": c["source_title"],
-                "country": c["country"],
-                "provenance": c.get("provenance", "official_document"),
-                "dense_score": c.get("dense_score"),
-                "keyword_score": c.get("keyword_score"),
-                "combined_score": c["relevance_score"],
-                "rerank_score": rerank_by_text.get(c["text"]),
-                "selected": c["text"] in selected_texts,
-                "snippet": c["text"][:160],
-            }
-        )
+    # Show the final order first, then the best of what was fused but not kept.
+    shown = list(ordered[:12])
+    shown_ids = {c["id"] for c in shown}
+    shown += [c for c in candidates if c["id"] not in shown_ids][: max(0, 14 - len(shown))]
+
+    rows = [
+        {
+            "source_title": c["source_title"],
+            "country": c["country"],
+            "page": c.get("page"),
+            "section": c.get("section"),
+            "provenance": c.get("provenance", "official_document"),
+            "dense_rank": c.get("dense_rank"),
+            "dense_score": c.get("dense_score"),
+            "bm25_rank": c.get("bm25_rank"),
+            "bm25_score": c.get("bm25_score"),
+            "rrf_score": c.get("rrf_score"),
+            "rerank_score": rerank_by_id.get(c["id"]),
+            "selected": c["id"] in selected_ids,
+            "snippet": c["text"][:160],
+        }
+        for c in shown
+    ]
 
     return {
         "original_query": question,
         "expanded_query": expanded,
         "expansion_terms": expansion_terms,
-        "query_tokens": query_tokens,
-        "candidates_fetched": len(candidates),
-        "reranked_count": len(reranked),
+        "mode": mode,
+        "rerank": use_rerank,
+        "rrf_k": settings.rrf_k,
+        "dense_candidates": sum(1 for c in candidates if c.get("dense_rank")),
+        "bm25_candidates": sum(1 for c in candidates if c.get("bm25_rank")),
+        "both_candidates": sum(1 for c in candidates if c.get("dense_rank") and c.get("bm25_rank")),
+        "fused_count": len(candidates),
         "final_count": len(retrieved),
-        "candidates": candidate_rows,
-        "weights": {"vector": VECTOR_WEIGHT, "keyword": KEYWORD_WEIGHT},
+        "top_score": top_score,
+        "abstain_threshold": settings.abstain_threshold,
+        "abstained": abstain,
+        "timings_ms": timings,
+        "embedding_model": settings.embedding_model,
+        "reranker_model": settings.reranker_model if use_rerank else None,
+        "candidates": rows,
     }
 
 
 def retrieve(question: str, jurisdiction: str = "all", top_k: int = 5) -> list[dict]:
-    """Retrieve relevant regulatory chunks (synchronous, for MCP/scripts)."""
-    return _retrieve_sync(question, jurisdiction, top_k)
+    """Retrieve relevant chunks (synchronous, for scripts and the MCP server)."""
+    return retrieve_full(question, jurisdiction, top_k).sources
 
 
-async def aretrieve(question: str, jurisdiction: str = "all", top_k: int = 5) -> list[dict]:
-    """Retrieve relevant regulatory chunks (async, non-blocking for FastAPI)."""
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(
-        None, partial(_retrieve_sync, question, jurisdiction, top_k)
-    )
-
-
-async def aretrieve_traced(
-    question: str, jurisdiction: str = "all", top_k: int = 5
-) -> tuple[list[dict], dict]:
-    """Retrieve chunks and the pipeline trace in one async pass (no recomputation)."""
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(
-        None, partial(_retrieve_sync, question, jurisdiction, top_k, True)
+async def aretrieve_full(
+    question: str, jurisdiction: str = "all", top_k: int = 5, with_trace: bool = False
+) -> RetrievalResult:
+    """Async wrapper: runs retrieval in a worker thread so the event loop stays free."""
+    return await asyncio.to_thread(
+        retrieve_full, question, jurisdiction, top_k, with_trace=with_trace
     )

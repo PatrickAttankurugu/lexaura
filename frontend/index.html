@@ -1,1390 +1,1023 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEXAURA — African Regulatory Intelligence</title>
-    <meta name="description" content="AI-powered regulatory intelligence platform for African financial institutions. Instant, cited answers about CBN, Bank of Ghana, FATF, and more.">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='8' fill='%23d4a017' fill-opacity='0.9'/><text x='18' y='24' font-size='20' text-anchor='middle' fill='%230a0e1a' font-family='serif' font-weight='bold'>L</text></svg>">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEXAURA | Grounded answers on African financial regulation</title>
+<meta name="description" content="Ask a compliance question about Nigerian, Ghanaian, Kenyan, South African or FATF rules. Every answer is cited to the source passage and every claim is checked against it.">
+<meta property="og:title" content="LEXAURA: grounded answers on African financial regulation">
+<meta property="og:description" content="Hybrid retrieval, cross-encoder reranking, inline citations and a claim-by-claim faithfulness check, with a published evaluation scorecard.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='8' fill='%23d4a017'/><text x='18' y='25' font-size='21' text-anchor='middle' fill='%230a0e1a' font-family='Georgia,serif' font-weight='bold'>L</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--bg2:#101627;--card:#161d31;--card2:#1c2540;--line:#253050;--line2:#31406a;
+  --gold:#d4a017;--gold-dim:rgba(212,160,23,.14);--blue:#5b8def;--blue-dim:rgba(91,141,239,.14);
+  --text:#f3f5fa;--muted:#a3adc2;--faint:#73809b;
+  --ok:#2fbf8a;--ok-dim:rgba(47,191,138,.14);--warn:#f0a63a;--warn-dim:rgba(240,166,58,.14);
+  --bad:#f0616d;--bad-dim:rgba(240,97,109,.14);
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;line-height:1.5}
+button{font-family:inherit;color:inherit;cursor:pointer}
+a{color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-        :root {
-            --bg-primary: #0a0e1a;
-            --bg-secondary: #111827;
-            --bg-card: #1a2035;
-            --bg-card-hover: #1e2540;
-            --accent: #d4a017;
-            --accent-dim: rgba(212, 160, 23, 0.15);
-            --accent-blue: #2563eb;
-            --accent-blue-dim: rgba(37, 99, 235, 0.12);
-            --text-primary: #f9fafb;
-            --text-secondary: #9ca3af;
-            --border: #1f2937;
-            --success: #10b981;
-            --success-dim: rgba(16, 185, 129, 0.12);
-            --error: #ef4444;
-            --error-dim: rgba(239, 68, 68, 0.1);
-            --warning: #f59e0b;
-            --warning-dim: rgba(245, 158, 11, 0.12);
-            --critical: #dc2626;
-            --critical-dim: rgba(220, 38, 38, 0.12);
-        }
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--bg2);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo svg{width:32px;height:32px}
+.logo span{font-size:19px;font-weight:700;color:var(--gold);letter-spacing:2.5px}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);padding:4px 10px;border:1px solid var(--line);border-radius:20px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.dot.ok{background:var(--ok)}.dot.off{background:var(--bad)}.dot.demo{background:var(--blue)}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.nav-btn{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px;font-weight:500;padding:7px 12px;text-decoration:none;transition:all .15s}
+.nav-btn:hover{color:var(--text);border-color:var(--line2);background:var(--card)}
 
-        html { scroll-behavior: smooth; }
+/* Layout */
+.main{flex:1;max-width:920px;width:100%;margin:0 auto;padding:24px 20px 48px}
+.hero{text-align:center;padding:36px 0 8px}
+.hero h1{font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.3px}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.hero p{font-size:15px;color:var(--muted);margin:10px auto 26px;max-width:640px}
 
-        body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            -webkit-font-smoothing: antialiased;
-        }
+.seg{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:14px}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:7px 18px;border-radius:7px}
+.seg button[aria-selected="true"]{background:var(--gold-dim);color:var(--gold)}
 
-        /* Header */
-        .header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px 24px;
-            border-bottom: 1px solid var(--border);
-            background: var(--bg-secondary);
-            flex-wrap: wrap;
-            gap: 12px;
-        }
+.search{position:relative;max-width:720px;margin:0 auto}
+.search input{width:100%;padding:16px 58px 16px 18px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--text);font-size:16px;font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+.search input:focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-dim)}
+.search input::placeholder{color:var(--faint)}
+.go{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:9px;border:0;background:var(--gold);color:var(--bg);display:flex;align-items:center;justify-content:center}
+.go:hover{background:#e6b422}.go:disabled{opacity:.5;cursor:not-allowed}
+.go.stop{background:var(--bad);color:#fff}
 
-        .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .logo-icon { width: 36px; height: 36px; }
-        .logo-text { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+.controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:14px auto 0;max-width:720px}
+.chip{padding:6px 13px;border-radius:18px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap;transition:all .15s}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--gold-dim);border-color:var(--gold);color:var(--gold)}
+.chip.blue[aria-pressed="true"]{background:var(--blue-dim);border-color:var(--blue);color:var(--blue)}
+.label{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.8px;width:100%;margin-top:6px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px auto 0;max-width:760px}
+.example{padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-size:12.5px;transition:all .15s}
+.example:hover{border-color:var(--blue);color:var(--text);background:var(--blue-dim)}
+.example.oos{border-style:dashed}
 
-        .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* Banners */
+.banner{display:none;margin:18px 0 0;padding:12px 16px;border-radius:10px;font-size:13.5px;border:1px solid}
+.banner.show{display:block}
+.banner.info{background:var(--blue-dim);border-color:rgba(91,141,239,.4);color:#c9d9fb}
+.banner.warn{background:var(--warn-dim);border-color:rgba(240,166,58,.4);color:#f7d9a8}
+.banner.err{background:var(--bad-dim);border-color:rgba(240,97,109,.4);color:#f8c3c8}
+.banner b{color:var(--text)}
+.banner button{margin-left:10px;background:transparent;border:1px solid currentColor;border-radius:6px;padding:3px 10px;font-size:12px;color:inherit}
 
-        .mode-toggle {
-            display: flex;
-            background: var(--bg-primary);
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            overflow: hidden;
-        }
-        .mode-btn {
-            padding: 6px 14px;
-            border: none;
-            background: transparent;
-            color: var(--text-secondary);
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            font-family: 'Inter', sans-serif;
-            transition: all 0.2s;
-        }
-        .mode-btn.active { background: var(--accent-dim); color: var(--accent); }
-        .mode-btn:hover:not(.active) { color: var(--text-primary); }
+/* Answer */
+.result{display:none;margin-top:26px}
+.result.show{display:block}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.badge{padding:3px 9px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;background:var(--card2);color:var(--muted)}
+.badge.gold{background:var(--gold-dim);color:var(--gold)}.badge.blue{background:var(--blue-dim);color:var(--blue)}
+.badge.ok{background:var(--ok-dim);color:var(--ok)}.badge.warn{background:var(--warn-dim);color:var(--warn)}.badge.bad{background:var(--bad-dim);color:var(--bad)}
+.live{display:none;align-items:center;gap:7px;font-size:12.5px;color:var(--gold);margin-left:auto}
+.live.show{display:inline-flex}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3;transform:scale(.7)}}
 
-        .jurisdiction-pills {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-        .jurisdiction-pills::-webkit-scrollbar { display: none; }
+.trust{display:none;grid-template-columns:1fr auto;gap:12px 18px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);margin-bottom:12px}
+.trust.show{display:grid}
+.trust-title{font-size:13px;font-weight:600}
+.trust-title span{font-family:var(--mono);font-size:15px;margin-left:6px}
+.trust-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.claimbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:9px;gap:2px}
+.claimbar i{display:block;height:100%}
+.claimbar .s{background:var(--ok)}.claimbar .p{background:var(--warn)}.claimbar .u{background:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend b{font-family:var(--mono);font-weight:500;color:var(--text)}
+.legend .k::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.legend .ks::before{background:var(--ok)}.legend .kp::before{background:var(--warn)}.legend .ku::before{background:var(--bad)}
+.btn{background:var(--card);border:1px solid var(--line2);border-radius:8px;padding:8px 13px;font-size:13px;font-weight:500;color:var(--text);white-space:nowrap}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.small{padding:5px 10px;font-size:12px}
 
-        .pill {
-            padding: 6px 14px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            background: transparent;
-            color: var(--text-secondary);
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.2s;
-            font-family: 'Inter', sans-serif;
-        }
-        .pill:hover { border-color: var(--accent); color: var(--text-primary); }
-        .pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.answer{padding:22px 24px 16px;line-height:1.72;font-size:15px}
+.answer h3{font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin:20px 0 8px}
+.answer h3:first-child{margin-top:0}
+.answer h4{font-size:15px;margin:14px 0 6px}
+.answer p{margin:8px 0}
+.answer ul,.answer ol{margin:8px 0 8px 22px}
+.answer li{margin:5px 0}
+.answer li ul{margin:4px 0 4px 18px}
+.answer strong{font-weight:600;color:#fff}
+.answer code{font-family:var(--mono);background:rgba(255,255,255,.07);padding:1px 6px;border-radius:4px;font-size:13px}
+.answer hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.cite{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin:0 2px;border-radius:5px;border:1px solid rgba(212,160,23,.45);background:var(--gold-dim);color:var(--gold);font-family:var(--mono);font-size:11px;font-weight:500;vertical-align:2px;line-height:1}
+.cite:hover{background:var(--gold);color:var(--bg)}
+.cite.invalid{border-color:var(--bad);background:var(--bad-dim);color:var(--bad)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px 24px 16px;border-top:1px solid var(--line)}
 
-        /* Main */
-        .main { flex: 1; max-width: 900px; width: 100%; margin: 0 auto; padding: 24px 20px; }
+.skeleton{padding:24px}
+.sk{height:13px;border-radius:6px;margin:11px 0;background:linear-gradient(90deg,var(--card2) 25%,#2a3760 50%,var(--card2) 75%);background-size:200% 100%;animation:sh 1.4s infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-        /* Hero */
-        .hero { text-align: center; padding: 48px 0 36px; }
-        .hero-title { font-size: 28px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; line-height: 1.2; }
-        .hero-title span { color: var(--accent); }
-        .hero-tagline { font-size: 15px; color: var(--text-secondary); letter-spacing: 0.5px; margin-bottom: 32px; }
-        .hero-tagline span { color: var(--accent); font-weight: 600; }
+/* Panels */
+.panel{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--bg2);cursor:pointer;font-size:14px;font-weight:600}
+.panel>summary::-webkit-details-marker{display:none}
+.panel>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;flex-shrink:0;margin-bottom:3px}
+.panel[open]>summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.panel>summary small{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+.panel-body{padding:4px 0}
+.hidden{display:none!important}
 
-        /* Search */
-        .search-wrap { position: relative; max-width: 720px; margin: 0 auto; }
-        .search-input {
-            width: 100%;
-            padding: 16px 56px 16px 20px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            background: var(--bg-card);
-            color: var(--text-primary);
-            font-size: 16px;
-            font-family: 'Inter', sans-serif;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
-        .search-input::placeholder { color: var(--text-secondary); }
-        .search-btn {
-            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-            width: 40px; height: 40px; border-radius: 8px; border: none;
-            background: var(--accent); color: var(--bg-primary); cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            transition: background 0.2s; font-size: 18px;
-        }
-        .search-btn:hover { background: #e6b422; }
-        .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.source{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:14px 16px;border-top:1px solid var(--line);transition:background .4s}
+.source:first-child{border-top:0}
+.source.flash{background:var(--gold-dim)}
+.source.unused{opacity:.62}
+.num{width:28px;height:28px;border-radius:7px;background:var(--gold-dim);border:1px solid rgba(212,160,23,.4);color:var(--gold);font-family:var(--mono);font-size:13px;display:flex;align-items:center;justify-content:center}
+.source-title{font-size:14px;font-weight:600}
+.source-meta{font-size:12px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+.source-snip{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.55;border-left:2px solid var(--line2);padding-left:10px}
+.source-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:9px;font-size:12px;color:var(--muted)}
+.rel{display:inline-flex;align-items:center;gap:7px}
+.rel-bar{width:70px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.rel-bar i{display:block;height:100%;background:var(--blue)}
+.tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;vertical-align:1px}
+.tag.official{background:var(--ok-dim);color:var(--ok)}.tag.synthetic{background:var(--warn-dim);color:var(--warn)}
 
-        .search-hint { text-align: center; margin-top: 8px; font-size: 11px; color: var(--text-secondary); opacity: 0.6; }
-        .search-hint kbd {
-            display: inline-block; padding: 1px 5px; font-size: 10px;
-            font-family: 'JetBrains Mono', monospace; background: var(--bg-secondary);
-            border: 1px solid var(--border); border-radius: 3px;
-        }
+.claim{padding:12px 16px;border-top:1px solid var(--line)}
+.claim:first-child{border-top:0}
+.claim-head{display:flex;gap:10px;align-items:flex-start}
+.verdict{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border-radius:5px;margin-top:2px;min-width:88px;text-align:center}
+.verdict.supported{background:var(--ok-dim);color:var(--ok)}.verdict.partial{background:var(--warn-dim);color:var(--warn)}.verdict.unsupported{background:var(--bad-dim);color:var(--bad)}
+.claim-text{font-size:13.5px;line-height:1.55}
+.claim-note{margin:8px 0 0 98px;padding:8px 11px;border-left:2px solid var(--line2);background:var(--bg);border-radius:0 6px 6px 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.claim-note b{color:var(--text);font-weight:600}
+.claim-note.flag{border-left-color:var(--warn);color:#f7d9a8}
+.claim-note.flag.bad{border-left-color:var(--bad);color:#f8c3c8}
 
-        /* Compare search - second input for comparison mode */
-        .compare-inputs { display: none; max-width: 720px; margin: 12px auto 0; }
-        .compare-inputs.visible { display: block; }
-        .compare-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-        .compare-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-        .compare-pill {
-            padding: 5px 12px; border-radius: 16px; border: 1px solid var(--border);
-            background: transparent; color: var(--text-secondary); font-size: 12px;
-            cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.2s;
-        }
-        .compare-pill.selected { background: var(--accent-blue-dim); border-color: var(--accent-blue); color: var(--accent-blue); }
-        .compare-pill:hover:not(.selected) { border-color: var(--text-secondary); color: var(--text-primary); }
+.pipe{padding:14px 16px}
+.stagebar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);gap:2px}
+.stagebar i{display:block;height:100%;min-width:3px}
+.stages{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;color:var(--muted)}
+.stages span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--c)}
+.stages b{font-family:var(--mono);font-weight:500;color:var(--text)}
+.kv{font-size:12.5px;color:var(--muted);margin-top:12px;line-height:1.8}
+.kv code,.modal code{font-family:var(--mono);font-size:12px;color:var(--gold);background:var(--bg);padding:1px 6px;border-radius:4px}
+.term{display:inline-block;margin:2px 3px 2px 0;padding:1px 7px;border-radius:4px;background:var(--blue-dim);color:var(--blue);font-size:11px;font-family:var(--mono)}
+.scroll-x{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--faint);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.5px;white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+tr.sel td{background:var(--gold-dim)}
+tr.prod td{background:var(--gold-dim);font-weight:600}
+td .mini{display:inline-block;width:54px;height:5px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:8px;overflow:hidden}
+td .mini i{display:block;height:100%;background:var(--gold)}
 
-        /* Examples */
-        .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; max-width: 720px; margin-left: auto; margin-right: auto; }
-        .example-btn {
-            padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
-            background: var(--bg-secondary); color: var(--text-secondary); font-size: 12px;
-            cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
-        }
-        .example-btn:hover { border-color: var(--accent-blue); color: var(--text-primary); background: var(--accent-blue-dim); }
+.followups{margin-top:16px}
+.followups .label{margin:0 0 8px}
+.follow{display:block;width:100%;padding:10px 14px;margin-bottom:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-size:13.5px;text-align:left}
+.follow:hover{border-color:var(--gold);color:var(--text)}
+.history{margin-top:28px}
+.history-item{display:flex;gap:8px;align-items:center;width:100%;padding:8px 12px;margin-bottom:4px;border-radius:7px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);font-size:13px;text-align:left}
+.history-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-item:hover{border-color:var(--line2);color:var(--text)}
 
-        /* Answer */
-        .answer-section { margin-top: 32px; display: none; }
-        .answer-section.visible { display: block; }
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(5,8,16,.78);display:none;align-items:flex-start;justify-content:center;padding:36px 14px;overflow-y:auto;z-index:50}
+.overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--line2);border-radius:14px;max-width:820px;width:100%;padding:24px 26px 26px;position:relative}
+.modal h2{font-size:20px;margin-bottom:4px;padding-right:36px}
+.modal .sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+.modal h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);margin:22px 0 10px}
+.modal p{font-size:14px;color:var(--muted);margin:8px 0;line-height:1.65}
+.modal p b,.modal li b{color:var(--text)}
+.modal ul{margin:8px 0 8px 20px;font-size:14px;color:var(--muted);line-height:1.65}
+.close{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px;line-height:1}
+.close:hover{color:var(--text);border-color:var(--line2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:13px 14px}
+.tile b{display:block;font-family:var(--mono);font-size:23px;font-weight:500;color:var(--gold)}
+.tile span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.flow{display:grid;gap:8px;counter-reset:step}
+.step{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.step::before{counter-increment:step;content:counter(step);width:26px;height:26px;border-radius:7px;background:var(--gold-dim);color:var(--gold);font-family:var(--mono);font-size:13px;display:flex;align-items:center;justify-content:center}
+.step b{font-size:14px}
+.step p{margin:3px 0 0;font-size:13px}
 
-        .answer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
-        .answer-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .badge {
-            padding: 4px 10px; border-radius: 6px; font-size: 11px;
-            font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
-        }
-        .badge-category { background: var(--accent-dim); color: var(--accent); }
-        .badge-time { background: var(--accent-blue-dim); color: var(--accent-blue); }
-        .badge-jurisdiction { background: var(--success-dim); color: var(--success); }
-        .badge-risk-low { background: var(--success-dim); color: var(--success); }
-        .badge-risk-medium { background: var(--warning-dim); color: var(--warning); }
-        .badge-risk-high { background: var(--error-dim); color: var(--error); }
-        .badge-risk-critical { background: var(--critical-dim); color: var(--critical); }
+.footer{border-top:1px solid var(--line);background:var(--bg2);padding:16px 24px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.9}
+.footer span+span::before{content:'\00b7';margin:0 10px;color:var(--faint)}
 
-        /* Confidence meter */
-        .confidence-meter {
-            display: flex; align-items: center; gap: 8px;
-            padding: 8px 14px; border-radius: 8px; background: var(--bg-secondary);
-            border: 1px solid var(--border); margin-bottom: 12px;
-        }
-        .confidence-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
-        .confidence-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 80px; }
-        .confidence-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
-        .confidence-fill.high { background: var(--success); }
-        .confidence-fill.medium { background: var(--warning); }
-        .confidence-fill.low { background: var(--error); }
-        .confidence-value { font-size: 12px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-
-        /* Streaming indicator */
-        .streaming-indicator { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent); font-weight: 500; }
-        .streaming-indicator .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
-
-        .answer-card {
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: 12px; padding: 24px; line-height: 1.7; position: relative;
-        }
-        .answer-card h1, .answer-card h2, .answer-card h3 { margin: 0; }
-        .answer-card p { margin: 8px 0; }
-        .answer-card strong { color: var(--accent); }
-        .answer-card ul, .answer-card ol { margin: 8px 0 8px 20px; }
-        .answer-card li { margin: 4px 0; }
-        .answer-card code { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
-
-        /* Action buttons */
-        .answer-actions {
-            position: absolute; top: 12px; right: 12px;
-            display: flex; gap: 6px; z-index: 2;
-        }
-        .action-btn {
-            width: 32px; height: 32px; border-radius: 6px;
-            border: 1px solid var(--border); background: var(--bg-secondary);
-            color: var(--text-secondary); cursor: pointer;
-            display: flex; align-items: center; justify-content: center; transition: all 0.2s;
-        }
-        .action-btn:hover { border-color: var(--accent); color: var(--accent); }
-        .action-btn.active { border-color: var(--success); color: var(--success); }
-
-        /* Loading shimmer */
-        .shimmer-skeleton { padding: 24px; }
-        .shimmer { background: linear-gradient(90deg, var(--bg-card) 25%, #243050 50%, var(--bg-card) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; margin: 10px 0; }
-        .shimmer-title { height: 20px; width: 45%; margin-bottom: 20px; }
-        .shimmer-line { height: 14px; }
-        .shimmer.w95 { width: 95%; } .shimmer.w80 { width: 80%; } .shimmer.w60 { width: 60%; } .shimmer.w90 { width: 90%; } .shimmer.w70 { width: 70%; }
-        .shimmer-divider { height: 1px; width: 100%; background: var(--border); margin: 16px 0; }
-        .shimmer-source { height: 12px; width: 50%; margin-top: 8px; }
-        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-
-        /* Sources */
-        .sources-panel { margin-top: 16px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-        .sources-header {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 12px 16px; background: var(--bg-secondary); cursor: pointer;
-            user-select: none; transition: background 0.2s;
-        }
-        .sources-header:hover { background: var(--bg-card); }
-        .sources-header span { font-size: 14px; font-weight: 600; }
-        .sources-chevron { transition: transform 0.3s; font-size: 12px; color: var(--text-secondary); }
-        .sources-panel.open .sources-chevron { transform: rotate(180deg); }
-        .sources-list { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
-        .sources-panel.open .sources-list { max-height: 600px; }
-        .source-item { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-        .source-info { flex: 1; }
-        .source-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-        .source-meta { font-size: 11px; color: var(--text-secondary); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
-        .source-snippet { font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.5; opacity: 0.8; }
-        .source-score { font-size: 12px; font-weight: 600; color: var(--success); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
-        .source-stale { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--warning); margin-top: 4px; font-weight: 500; }
-
-        /* Follow-up questions */
-        .follow-ups { margin-top: 16px; display: none; }
-        .follow-ups.visible { display: block; }
-        .follow-ups-title { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-        .follow-up-btn {
-            display: block; width: 100%; padding: 10px 16px; margin-bottom: 6px;
-            border-radius: 8px; border: 1px solid var(--border); background: var(--bg-secondary);
-            color: var(--text-secondary); font-size: 13px; cursor: pointer;
-            text-align: left; transition: all 0.2s; font-family: 'Inter', sans-serif;
-        }
-        .follow-up-btn:hover { border-color: var(--accent); color: var(--text-primary); background: var(--bg-card-hover); }
-        .follow-up-btn::before { content: '\2192  '; color: var(--accent); }
-
-        /* History */
-        .history { margin-top: 24px; display: none; }
-        .history.visible { display: block; }
-        .history-title { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-        .history-list { display: flex; flex-direction: column; gap: 4px; }
-        .history-item {
-            padding: 8px 12px; border-radius: 6px; background: var(--bg-secondary);
-            border: 1px solid var(--border); color: var(--text-secondary); font-size: 13px;
-            cursor: pointer; transition: all 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .history-item:hover { border-color: var(--accent); color: var(--text-primary); }
-
-        /* FATF Status Widget */
-        .fatf-widget {
-            margin-top: 24px; border: 1px solid var(--border); border-radius: 10px;
-            background: var(--bg-card); overflow: hidden; display: none;
-        }
-        .fatf-widget.visible { display: block; }
-        .fatf-widget-header {
-            padding: 12px 16px; background: var(--bg-secondary);
-            display: flex; align-items: center; justify-content: space-between;
-            cursor: pointer; user-select: none;
-        }
-        .fatf-widget-header span { font-size: 13px; font-weight: 600; color: var(--accent); }
-        .fatf-widget-content { padding: 0; max-height: 0; overflow: hidden; transition: max-height 0.4s ease, padding 0.3s ease; }
-        .fatf-widget.open .fatf-widget-content { max-height: 400px; padding: 12px 16px; }
-        .fatf-country { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
-        .fatf-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-        .fatf-dot.on-list { background: var(--warning); }
-        .fatf-dot.removed { background: var(--success); }
-        .fatf-country-name { flex: 1; }
-        .fatf-status { font-size: 11px; font-family: 'JetBrains Mono', monospace; }
-        .fatf-status.active { color: var(--warning); }
-        .fatf-status.cleared { color: var(--success); }
-        .fatf-divider { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
-        .fatf-updated { font-size: 10px; color: var(--text-secondary); opacity: 0.6; margin-top: 4px; }
-
-        /* Footer */
-        .footer { border-top: 1px solid var(--border); background: var(--bg-secondary); padding: 16px 24px; }
-        .footer-content {
-            display: flex; align-items: center; justify-content: center;
-            gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary);
-        }
-        .footer-stat { display: flex; align-items: center; gap: 6px; }
-        .footer-divider { width: 1px; height: 16px; background: var(--border); }
-
-        /* Init overlay */
-        .init-overlay {
-            position: fixed; inset: 0; background: rgba(10, 14, 26, 0.95);
-            display: flex; flex-direction: column; align-items: center;
-            justify-content: center; z-index: 100; transition: opacity 0.5s;
-        }
-        .init-overlay.hidden { opacity: 0; pointer-events: none; }
-        .init-spinner { width: 48px; height: 48px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .init-text { margin-top: 16px; color: var(--text-secondary); font-size: 14px; }
-        .init-bar { width: 200px; height: 3px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
-        .init-bar-fill { height: 100%; width: 30%; background: var(--accent); border-radius: 3px; animation: initPulse 2s ease-in-out infinite; }
-        @keyframes initPulse { 0%,100% { width: 30%; } 50% { width: 70%; } }
-
-        /* Error */
-        .error-msg {
-            background: var(--error-dim); border: 1px solid rgba(239, 68, 68, 0.3);
-            border-radius: 10px; padding: 16px 20px; color: var(--error);
-            font-size: 14px; margin-top: 16px; display: none;
-        }
-        .error-msg.visible { display: block; }
-
-        /* Export modal */
-        .export-modal {
-            position: fixed; inset: 0; background: rgba(10, 14, 26, 0.8);
-            display: none; align-items: center; justify-content: center; z-index: 50;
-        }
-        .export-modal.visible { display: flex; }
-        .export-content {
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: 12px; padding: 24px; max-width: 600px; width: 90%;
-            max-height: 80vh; overflow-y: auto;
-        }
-        .export-content h3 { font-size: 16px; margin-bottom: 12px; color: var(--accent); }
-        .export-content pre {
-            background: var(--bg-primary); border: 1px solid var(--border);
-            border-radius: 8px; padding: 16px; font-size: 12px;
-            font-family: 'JetBrains Mono', monospace; white-space: pre-wrap;
-            color: var(--text-secondary); max-height: 400px; overflow-y: auto;
-        }
-        .export-actions { display: flex; gap: 8px; margin-top: 16px; }
-        .export-btn {
-            padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
-            background: var(--bg-secondary); color: var(--text-primary);
-            font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.2s;
-        }
-        .export-btn:hover { border-color: var(--accent); }
-        .export-btn.primary { background: var(--accent); color: var(--bg-primary); border-color: var(--accent); }
-
-        @media (max-width: 640px) {
-            .header { padding: 12px 16px; }
-            .logo-text { font-size: 18px; }
-            .hero { padding: 32px 0 24px; }
-            .search-input { font-size: 15px; padding: 14px 50px 14px 16px; }
-            .answer-card { padding: 16px; }
-            .main { padding: 16px 12px; }
-            .search-hint { display: none; }
-            .mode-toggle { display: none; }
-            .confidence-meter { flex-wrap: wrap; }
-            .footer-divider { display: none; }
-            .grounding-table-wrap { font-size: 11px; }
-        }
-
-        /* ── 2.0: Grounding / faithfulness ───────────────────────────── */
-        .grounding-badge {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
-            border: 1px solid var(--border); cursor: pointer; user-select: none;
-            transition: all 0.15s;
-        }
-        .grounding-badge:hover { filter: brightness(1.12); }
-        .grounding-badge.high { background: var(--success-dim); color: var(--success); border-color: var(--success); }
-        .grounding-badge.medium { background: var(--warning-dim); color: var(--warning); border-color: var(--warning); }
-        .grounding-badge.low { background: var(--error-dim); color: var(--error); border-color: var(--error); }
-        .grounding-badge .gb-icon { width: 13px; height: 13px; }
-
-        .grounding-panel {
-            margin-top: 10px; border: 1px solid var(--border); border-radius: 10px;
-            background: var(--bg-card); overflow: hidden; display: none;
-        }
-        .grounding-panel.open { display: block; }
-        .grounding-panel-head {
-            padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text-secondary);
-            border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.5px;
-        }
-        .claim-row { padding: 10px 14px; border-bottom: 1px solid var(--border); }
-        .claim-row:last-child { border-bottom: none; }
-        .claim-head { display: flex; align-items: flex-start; gap: 8px; }
-        .claim-mark { flex-shrink: 0; font-size: 12px; font-weight: 700; margin-top: 1px; }
-        .claim-mark.ok { color: var(--success); }
-        .claim-mark.no { color: var(--warning); }
-        .claim-text { font-size: 13px; line-height: 1.5; color: var(--text-primary); }
-        .claim-support {
-            margin-top: 6px; margin-left: 20px; padding: 8px 10px; border-left: 2px solid var(--accent);
-            background: var(--bg-primary); border-radius: 0 6px 6px 0;
-            font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace;
-        }
-        .claim-support b { color: var(--accent); font-family: 'Inter', sans-serif; }
-
-        /* ── 2.0: Provenance badges ──────────────────────────────────── */
-        .provenance-badge {
-            display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px;
-            font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px;
-            vertical-align: middle;
-        }
-        .provenance-badge.official { background: var(--success-dim); color: var(--success); }
-        .provenance-badge.synthetic { background: var(--warning-dim); color: var(--warning); }
-
-        /* ── 2.0: RAG transparency (X-ray) ───────────────────────────── */
-        .xray-toggle {
-            display: flex; align-items: center; gap: 6px; padding: 6px 12px;
-            background: var(--bg-primary); border: 1px solid var(--border); border-radius: 8px;
-            color: var(--text-secondary); font-size: 12px; font-weight: 500; cursor: pointer;
-            font-family: 'Inter', sans-serif; transition: all 0.15s;
-        }
-        .xray-toggle.active { background: var(--accent-blue-dim); color: var(--accent-blue); border-color: var(--accent-blue); }
-        .xray-toggle:hover:not(.active) { color: var(--text-primary); }
-
-        .trace-panel {
-            margin-top: 14px; border: 1px solid var(--accent-blue); border-radius: 10px;
-            background: var(--bg-card); overflow: hidden; display: none;
-        }
-        .trace-panel.visible { display: block; }
-        .trace-head { padding: 10px 14px; font-size: 12px; font-weight: 700; color: var(--accent-blue);
-            border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-        .trace-body { padding: 12px 14px; }
-        .trace-meta { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.6; }
-        .trace-meta code { font-family: 'JetBrains Mono', monospace; color: var(--accent); background: var(--bg-primary); padding: 1px 5px; border-radius: 4px; }
-        .grounding-table-wrap { overflow-x: auto; }
-        table.trace-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        table.trace-table th, table.trace-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-        table.trace-table th { color: var(--text-secondary); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.4px; }
-        table.trace-table td.num { font-family: 'JetBrains Mono', monospace; text-align: right; }
-        table.trace-table tr.selected { background: var(--accent-dim); }
-        table.trace-table tr.selected td:first-child::before { content: '★ '; color: var(--accent); }
-        .trace-tag { display: inline-block; margin: 2px; padding: 1px 7px; border-radius: 4px; background: var(--accent-blue-dim); color: var(--accent-blue); font-size: 11px; font-family: 'JetBrains Mono', monospace; }
-
-        /* ── 2.0: Quality scorecard modal ────────────────────────────── */
-        .header-link {
-            background: transparent; border: 1px solid var(--border); border-radius: 8px;
-            color: var(--text-secondary); font-size: 12px; font-weight: 600; padding: 6px 12px;
-            cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s;
-        }
-        .header-link:hover { color: var(--accent); border-color: var(--accent); }
-        .quality-modal {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100;
-            display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto;
-        }
-        .quality-modal.visible { display: flex; }
-        .quality-card {
-            background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
-            max-width: 760px; width: 100%; padding: 24px;
-        }
-        .quality-card h2 { font-size: 20px; color: var(--accent); margin-bottom: 4px; }
-        .quality-sub { font-size: 12px; color: var(--text-secondary); margin-bottom: 18px; }
-        .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
-        .metric-tile { background: var(--bg-primary); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-        .metric-tile .mv { font-size: 26px; font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
-        .metric-tile .ml { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 4px; }
-        .quality-close { float: right; background: transparent; border: none; color: var(--text-secondary); font-size: 22px; cursor: pointer; line-height: 1; }
-    </style>
+@media (max-width:640px){
+  .header{padding:10px 14px}.nav-btn{padding:6px 10px;font-size:12px}
+  .main{padding:16px 12px 40px}.hero{padding:22px 0 4px}.hero h1{font-size:23px}
+  .search input{font-size:15px;padding:14px 54px 14px 14px}
+  .answer{padding:16px 16px 12px;font-size:14.5px}.actions{padding:10px 16px 14px}
+  .trust{grid-template-columns:1fr}.claim-note{margin-left:0}
+  .claim-head{flex-direction:column;gap:6px}.modal{padding:20px 16px}
+  .controls{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .controls::-webkit-scrollbar{display:none}.controls .label{display:none}
+}
+</style>
 </head>
 <body>
 
-<!-- Init Overlay -->
-<div class="init-overlay" id="initOverlay">
-    <div class="init-spinner"></div>
-    <div class="init-text">Connecting to LEXAURA...</div>
-    <div class="init-subtext" style="margin-top:8px;font-size:12px;color:var(--text-secondary);opacity:0.6;">Setting up AI regulatory intelligence engine</div>
-    <div class="init-bar"><div class="init-bar-fill"></div></div>
-</div>
-
-<!-- Export Modal -->
-<div class="export-modal" id="exportModal">
-    <div class="export-content">
-        <h3>Export Compliance Report</h3>
-        <pre id="exportText"></pre>
-        <div class="export-actions">
-            <button class="export-btn primary" id="exportCopyBtn">Copy to Clipboard</button>
-            <button class="export-btn" id="exportCloseBtn">Close</button>
-        </div>
-    </div>
-</div>
-
-<!-- Quality scorecard modal -->
-<div class="quality-modal" id="qualityModal">
-    <div class="quality-card">
-        <button class="quality-close" id="qualityCloseBtn" aria-label="Close">&times;</button>
-        <h2>Evaluation Scorecard</h2>
-        <div class="quality-sub" id="qualitySub">How LEXAURA performs on a held-out set of African compliance questions.</div>
-        <div id="qualityContent">Loading…</div>
-    </div>
-</div>
-
-<!-- Header -->
 <header class="header">
-    <div style="display:flex;align-items:center;gap:16px;">
-        <a class="logo" href="/">
-            <svg class="logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity="0.12"/>
-                <path d="M18 6L18 14M18 14L12 10M18 14L24 10" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-                <circle cx="18" cy="18" r="3" fill="#d4a017"/>
-                <path d="M10 22H26" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M12 26H24" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M14 30H22" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-            <span class="logo-text">LEXAURA</span>
-        </a>
-        <span class="connection-status" id="connectionStatus" title="Connecting...">
-            <span class="conn-dot" id="connDot" style="width:7px;height:7px;border-radius:50%;background:var(--warning);display:inline-block;"></span>
-        </span>
-    </div>
-    <div class="header-right">
-        <button class="header-link" id="qualityBtn" title="View the evaluation scorecard">Quality</button>
-        <div class="mode-toggle">
-            <button class="mode-btn active" data-mode="query" id="modeQuery">Q&A</button>
-            <button class="mode-btn" data-mode="compare" id="modeCompare">Compare</button>
-        </div>
-        <div class="jurisdiction-pills" id="jurisdictionPills">
-            <button class="pill active" data-j="all">All</button>
-            <button class="pill" data-j="nigeria">NG</button>
-            <button class="pill" data-j="ghana">GH</button>
-            <button class="pill" data-j="kenya">KE</button>
-            <button class="pill" data-j="south_africa">ZA</button>
-            <button class="pill" data-j="international">FATF</button>
-        </div>
-    </div>
+  <div class="brand">
+    <a class="logo" href="./" aria-label="LEXAURA home">
+      <svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity=".14"/><path d="M18 7v22M9 12h18M9 12l-3.5 8a4 4 0 007 0L9 12zM27 12l-3.5 8a4 4 0 007 0L27 12zM13 29h10" stroke="#d4a017" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>LEXAURA</span>
+    </a>
+    <span class="status" id="status" role="status"><i class="dot" id="statusDot"></i><span id="statusText">Connecting</span></span>
+  </div>
+  <nav class="nav" aria-label="About this project">
+    <button class="nav-btn" data-open="howModal">How it works</button>
+    <button class="nav-btn" data-open="corpusModal">Corpus</button>
+    <button class="nav-btn" data-open="evalModal">Evaluation</button>
+    <a class="nav-btn" href="https://github.com/PatrickAttankurugu/lexaura" target="_blank" rel="noopener">GitHub</a>
+  </nav>
 </header>
 
-<!-- Main Content -->
 <main class="main">
-    <section class="hero">
-        <h1 class="hero-title">Ask anything about <span>African financial regulations</span></h1>
-        <div class="hero-tagline">Instant, AI-powered answers with citations from CBN, Bank of Ghana, FATF &amp; more</div>
-        <div class="search-wrap">
-            <input class="search-input" id="searchInput" type="text"
-                   placeholder="e.g. What are CBN's KYC requirements for corporate accounts?" maxlength="500"
-                   autocomplete="off" aria-label="Compliance question search" role="searchbox">
-            <button class="search-btn" id="searchBtn" title="Search">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-            </button>
-        </div>
-        <div class="search-hint"><kbd>/</kbd> to focus &middot; <kbd>Enter</kbd> to submit &middot; <kbd>Esc</kbd> to clear</div>
-        <div style="margin-top:12px;display:flex;justify-content:center;">
-            <button class="xray-toggle" id="xrayToggle" title="Show the retrieval pipeline behind each answer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-                <span>Behind the scenes</span>
-            </button>
-        </div>
+  <section class="hero">
+    <h1>Answers on African financial regulation, <em>checked against the source</em></h1>
+    <p>Ask a compliance question. LEXAURA retrieves the relevant passages from Acts, central bank regulations and FATF standards, writes a cited answer, then verifies each claim against the text it cited.</p>
 
-        <!-- Compare jurisdiction selector -->
-        <div class="compare-inputs" id="compareInputs">
-            <div class="compare-label">Select jurisdictions to compare (2-4):</div>
-            <div class="compare-pills" id="comparePills">
-                <button class="compare-pill" data-j="nigeria">Nigeria</button>
-                <button class="compare-pill" data-j="ghana">Ghana</button>
-                <button class="compare-pill" data-j="kenya">Kenya</button>
-                <button class="compare-pill" data-j="south_africa">South Africa</button>
-                <button class="compare-pill" data-j="international">FATF</button>
-            </div>
-        </div>
-
-        <div class="examples" id="examples">
-            <button class="example-btn">CBN KYC requirements for corporate accounts</button>
-            <button class="example-btn">FATF greylist African countries</button>
-            <button class="example-btn">STR filing threshold in Ghana</button>
-            <button class="example-btn">EDD for PEPs in Nigeria</button>
-            <button class="example-btn">AML penalties for Nigerian banks</button>
-            <button class="example-btn">Beneficial ownership definition — Ghana</button>
-            <button class="example-btn">Mobile money KYC tiers in Africa</button>
-        </div>
-    </section>
-
-    <!-- Error -->
-    <div class="error-msg" id="errorMsg"></div>
-
-    <!-- Loading -->
-    <div class="answer-section" id="loadingSection">
-        <div class="answer-card shimmer-skeleton">
-            <div class="shimmer shimmer-title"></div>
-            <div class="shimmer shimmer-line w95"></div>
-            <div class="shimmer shimmer-line w80"></div>
-            <div class="shimmer shimmer-line w90"></div>
-            <div class="shimmer-divider"></div>
-            <div class="shimmer shimmer-line w70"></div>
-            <div class="shimmer shimmer-line w95"></div>
-            <div class="shimmer shimmer-line w60"></div>
-            <div class="shimmer-divider"></div>
-            <div class="shimmer shimmer-source"></div>
-            <div class="shimmer shimmer-source" style="width:35%"></div>
-        </div>
+    <div class="seg" role="tablist" aria-label="Mode">
+      <button role="tab" id="modeAsk" aria-selected="true">Ask</button>
+      <button role="tab" id="modeCompare" aria-selected="false">Compare jurisdictions</button>
     </div>
 
-    <!-- Answer -->
-    <section class="answer-section" id="answerSection">
-        <div class="answer-header">
-            <div class="answer-meta" id="answerMeta"></div>
-            <div class="streaming-indicator" id="streamingIndicator" style="display:none">
-                <span class="pulse-dot"></span>
-                <span>Analyzing regulations...</span>
-            </div>
-        </div>
+    <form class="search" id="searchForm" role="search">
+      <label class="sr-only" for="q">Compliance question</label>
+      <input id="q" type="text" maxlength="500" autocomplete="off" placeholder="What enhanced due diligence applies to PEPs in Nigeria?">
+      <button class="go" id="go" type="submit" aria-label="Ask">
+        <svg id="goIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+    </form>
 
-        <!-- Confidence Meter -->
-        <div class="confidence-meter" id="confidenceMeter" style="display:none">
-            <span class="confidence-label">Confidence</span>
-            <div class="confidence-bar"><div class="confidence-fill" id="confidenceFill"></div></div>
-            <span class="confidence-value" id="confidenceValue"></span>
-            <span class="grounding-badge" id="groundingBadge" style="display:none" title="Click to inspect which claims are supported by the sources"></span>
-        </div>
-
-        <div class="answer-card" id="answerCard">
-            <div class="answer-actions">
-                <button class="action-btn" id="copyBtn" title="Copy answer">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                </button>
-                <button class="action-btn" id="exportBtn" title="Export as report">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                </button>
-            </div>
-            <div id="answerContent"></div>
-        </div>
-
-        <!-- Grounding / faithfulness check -->
-        <div class="grounding-panel" id="groundingPanel">
-            <div class="grounding-panel-head" id="groundingPanelHead">Faithfulness check — every claim verified against the sources</div>
-            <div id="claimList"></div>
-        </div>
-
-        <!-- RAG transparency / "behind the scenes" -->
-        <div class="trace-panel" id="tracePanel">
-            <div class="trace-head">
-                <span>⚙ Behind the scenes — retrieval pipeline</span>
-            </div>
-            <div class="trace-body" id="traceBody"></div>
-        </div>
-
-        <!-- Sources -->
-        <div class="sources-panel" id="sourcesPanel">
-            <div class="sources-header" id="sourcesHeader">
-                <span id="sourcesTitle">Sources (0)</span>
-                <span class="sources-chevron">&#9660;</span>
-            </div>
-            <div class="sources-list" id="sourcesList"></div>
-        </div>
-
-        <!-- Follow-up Questions -->
-        <div class="follow-ups" id="followUps">
-            <div class="follow-ups-title">Related Questions</div>
-            <div id="followUpList"></div>
-        </div>
-    </section>
-
-    <!-- FATF Greylist Widget -->
-    <div class="fatf-widget" id="fatfWidget">
-        <div class="fatf-widget-header" id="fatfHeader">
-            <span>FATF Greylist Status — Africa</span>
-            <span class="sources-chevron" id="fatfChevron">&#9660;</span>
-        </div>
-        <div class="fatf-widget-content" id="fatfContent">
-            <div class="fatf-country"><span class="fatf-dot removed"></span><span class="fatf-country-name">Nigeria</span><span class="fatf-status cleared">REMOVED Oct 2025</span></div>
-            <div class="fatf-country"><span class="fatf-dot removed"></span><span class="fatf-country-name">South Africa</span><span class="fatf-status cleared">REMOVED Oct 2025</span></div>
-            <hr class="fatf-divider">
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Kenya</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Namibia</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Cameroon</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Algeria</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Angola</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">Cote d'Ivoire</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">DR Congo</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-country"><span class="fatf-dot on-list"></span><span class="fatf-country-name">South Sudan</span><span class="fatf-status active">ON LIST</span></div>
-            <div class="fatf-updated">Updated: February 2026 FATF Plenary</div>
-        </div>
+    <div class="controls" id="askControls" role="group" aria-label="Jurisdiction filter">
+      <button class="chip" data-j="all" aria-pressed="true">All jurisdictions</button>
+      <button class="chip" data-j="nigeria" aria-pressed="false">Nigeria</button>
+      <button class="chip" data-j="ghana" aria-pressed="false">Ghana</button>
+      <button class="chip" data-j="kenya" aria-pressed="false">Kenya</button>
+      <button class="chip" data-j="south_africa" aria-pressed="false">South Africa</button>
+      <button class="chip" data-j="international" aria-pressed="false">FATF</button>
+    </div>
+    <div class="controls hidden" id="compareControls" role="group" aria-label="Jurisdictions to compare">
+      <span class="label">Pick two to four jurisdictions</span>
+      <button class="chip blue" data-c="nigeria" aria-pressed="true">Nigeria</button>
+      <button class="chip blue" data-c="ghana" aria-pressed="true">Ghana</button>
+      <button class="chip blue" data-c="kenya" aria-pressed="false">Kenya</button>
+      <button class="chip blue" data-c="south_africa" aria-pressed="false">South Africa</button>
+      <button class="chip blue" data-c="international" aria-pressed="false">FATF</button>
     </div>
 
-    <!-- History -->
-    <section class="history" id="historySection">
-        <div class="history-title">Recent Queries</div>
-        <div class="history-list" id="historyList"></div>
-    </section>
+    <div class="examples" id="examples" aria-label="Example questions"></div>
+  </section>
+
+  <div class="banner" id="banner" role="alert"></div>
+
+  <section class="result" id="result" aria-live="polite">
+    <div class="meta" id="meta"></div>
+
+    <div class="trust" id="trust">
+      <div>
+        <div class="trust-title" id="trustTitle"></div>
+        <div class="trust-sub" id="trustSub"></div>
+        <div class="claimbar" id="claimBar" aria-hidden="true"></div>
+        <div class="legend" id="trustLegend"></div>
+      </div>
+      <button class="btn" id="inspectBtn">Inspect claims</button>
+    </div>
+
+    <div class="card">
+      <div class="skeleton" id="skeleton"><div class="sk" style="width:38%"></div><div class="sk" style="width:94%"></div><div class="sk" style="width:82%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:60%"></div></div>
+      <div class="answer hidden" id="answer"></div>
+      <div class="actions hidden" id="actions">
+        <button class="btn small" id="copyBtn">Copy answer</button>
+        <button class="btn small" id="exportBtn">Download report</button>
+        <button class="btn small" id="shareBtn">Copy link</button>
+      </div>
+    </div>
+
+    <details class="panel hidden" id="claimsPanel">
+      <summary><span>Claim check <small id="claimsCount"></small></span></summary>
+      <div class="panel-body" id="claims"></div>
+    </details>
+
+    <details class="panel hidden" id="sourcesPanel" open>
+      <summary><span id="sourcesTitle">Sources</span></summary>
+      <div class="panel-body" id="sources"></div>
+    </details>
+
+    <details class="panel hidden" id="pipePanel">
+      <summary><span>Pipeline <small id="pipeSummary"></small></span></summary>
+      <div class="pipe" id="pipe"></div>
+    </details>
+
+    <div class="followups hidden" id="followups"><div class="label">Related questions</div><div id="followList"></div></div>
+  </section>
+
+  <section class="history hidden" id="history"><div class="label" style="margin-bottom:8px">Recent</div><div id="historyList"></div></section>
 </main>
 
-<!-- Footer -->
 <footer class="footer">
-    <div class="footer-content">
-        <span class="footer-stat" id="footerDocs">Documents: --</span>
-        <span class="footer-divider"></span>
-        <span class="footer-stat" id="footerModel">Model: --</span>
-        <span class="footer-divider"></span>
-        <span class="footer-stat" style="color:var(--text-secondary);font-size:12px;">Covering Nigeria, Ghana, Kenya, South Africa &amp; FATF</span>
-    </div>
+  <div><span id="footCorpus">Corpus: loading</span><span id="footModel">Model: loading</span><span id="footVersion"></span></div>
+  <div>A research aid, not legal advice. Check every answer against the cited instrument before relying on it.</div>
 </footer>
 
+<!-- How it works -->
+<div class="overlay" id="howModal" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+  <div class="modal">
+    <button class="close" aria-label="Close">&times;</button>
+    <h2 id="howTitle">How LEXAURA works</h2>
+    <div class="sub">A retrieval-augmented system built around one question: can this answer be trusted?</div>
+    <div class="flow">
+      <div class="step"><div><b>Two retrievers search the whole corpus</b><p>A sentence-embedding model finds passages that mean the same thing as the question. A BM25 index finds passages that share its exact terms: section numbers, acronyms, amounts. Each one catches what the other misses.</p></div></div>
+      <div class="step"><div><b>Reciprocal Rank Fusion merges the two lists</b><p>Fusion works on ranks, so a cosine similarity and a BM25 score never have to be put on the same scale. A passage both retrievers rank well rises to the top.</p></div></div>
+      <div class="step"><div><b>A cross-encoder rereads the shortlist</b><p>It reads the question and each passage together and scores relevance directly. That score orders the results, and it is the score shown next to each source.</p></div></div>
+      <div class="step"><div><b>The system declines when nothing is relevant</b><p>If even the best passage scores below a threshold, no answer is generated. Ask it about tax rates or sourdough and it says the corpus does not cover that.</p></div></div>
+      <div class="step"><div><b>The model answers from numbered passages only</b><p>Every factual sentence must end with a citation such as [2]. The prompt contains no example figures for the model to copy.</p></div></div>
+      <div class="step"><div><b>Each claim is checked against the passages</b><p>The answer is split into claims. Each must match a source sentence in meaning, and every amount, time limit and section number in it must literally appear in the retrieved text. A claim with a figure the sources do not contain is flagged, however plausible it reads.</p></div></div>
+    </div>
+    <h3>What it does not do</h3>
+    <ul>
+      <li><b>The claim check is similarity, not proof.</b> It catches unsupported statements and wrong figures. It can miss a subtle reversal of meaning.</li>
+      <li><b>The corpus is a snapshot.</b> Regulations change. Passages tagged <span class="tag synthetic" style="margin:0">Synthetic</span> are hand-written summaries, kept apart from official text and labelled wherever they appear.</li>
+      <li><b>If the language model is unavailable</b>, the answer falls back to quoting the best passages directly, and says so.</li>
+    </ul>
+    <h3>Stack</h3>
+    <p>Python, FastAPI, Qdrant, sentence-transformers (<code>all-MiniLM-L6-v2</code> and <code>ms-marco-MiniLM-L-6-v2</code>), Google Gemini behind a provider interface, server-sent events, and this single HTML file with no build step. The same pipeline is exposed as an MCP server.</p>
+  </div>
+</div>
+
+<!-- Corpus -->
+<div class="overlay" id="corpusModal" role="dialog" aria-modal="true" aria-labelledby="corpusTitle">
+  <div class="modal">
+    <button class="close" aria-label="Close">&times;</button>
+    <h2 id="corpusTitle">Corpus</h2>
+    <div class="sub" id="corpusSub">Every document LEXAURA can cite.</div>
+    <div id="corpusBody">Loading</div>
+  </div>
+</div>
+
+<!-- Evaluation -->
+<div class="overlay" id="evalModal" role="dialog" aria-modal="true" aria-labelledby="evalTitle">
+  <div class="modal">
+    <button class="close" aria-label="Close">&times;</button>
+    <h2 id="evalTitle">Evaluation scorecard</h2>
+    <div class="sub" id="evalSub">Measured on a fixed set of compliance questions.</div>
+    <div id="evalBody">Loading</div>
+  </div>
+</div>
+
 <script>
-(function() {
-    const API_BASE = window.LEXAURA_API_BASE || '';
+(function () {
+'use strict';
+var API = window.LEXAURA_API_BASE || '';
+var $ = function (id) { return document.getElementById(id); };
 
-    // State
-    let currentJurisdiction = 'all';
-    let currentMode = 'query'; // 'query' or 'compare'
-    let selectedCompareJurisdictions = [];
-    let isQuerying = false;
-    let rawAnswer = '';
-    let lastQuestion = '';
-    let lastSources = [];
-    let xrayEnabled = false;
+var EXAMPLES = [
+  { label: 'PEP due diligence, Nigeria', q: 'What enhanced due diligence measures apply to Politically Exposed Persons in Nigeria?', j: 'nigeria' },
+  { label: 'Suspicious transaction reports, Ghana', q: 'When must an accountable institution file a suspicious transaction report in Ghana?', j: 'ghana' },
+  { label: 'FATF Recommendation 10', q: 'What does FATF Recommendation 10 require for customer due diligence?', j: 'international' },
+  { label: 'Reporting institutions, Kenya', q: 'What are the obligations of a reporting institution under POCAMLA in Kenya?', j: 'kenya' },
+  { label: 'Beneficial ownership', q: 'How does FATF define a beneficial owner of a legal person?', j: 'international' },
+  { label: 'Risk programme, South Africa', q: 'What must a Risk Management and Compliance Programme contain under the FIC Act?', j: 'south_africa' },
+  { label: 'Out of scope: corporate tax', q: 'What is the corporate income tax rate for companies in Nigeria?', j: 'nigeria', oos: true }
+];
+var J_LABEL = { all: 'All jurisdictions', nigeria: 'Nigeria', ghana: 'Ghana', kenya: 'Kenya', south_africa: 'South Africa', international: 'FATF' };
+var STAGES = [
+  ['dense_ms', 'Dense search', '#5b8def'], ['bm25_ms', 'BM25 search', '#8b7cf6'], ['rerank_ms', 'Rerank', '#d4a017'],
+  ['generate_ms', 'Generate', '#2fbf8a'], ['verify_ms', 'Claim check', '#f0a63a']
+];
 
-    // DOM refs
-    const searchInput = document.getElementById('searchInput');
-    const groundingBadge = document.getElementById('groundingBadge');
-    const groundingPanel = document.getElementById('groundingPanel');
-    const claimList = document.getElementById('claimList');
-    const tracePanel = document.getElementById('tracePanel');
-    const traceBody = document.getElementById('traceBody');
-    const xrayToggle = document.getElementById('xrayToggle');
-    const qualityBtn = document.getElementById('qualityBtn');
-    const qualityModal = document.getElementById('qualityModal');
-    const qualityContent = document.getElementById('qualityContent');
-    const searchBtn = document.getElementById('searchBtn');
-    const answerSection = document.getElementById('answerSection');
-    const answerMeta = document.getElementById('answerMeta');
-    const answerContent = document.getElementById('answerContent');
-    const answerCard = document.getElementById('answerCard');
-    const loadingSection = document.getElementById('loadingSection');
-    const errorMsg = document.getElementById('errorMsg');
-    const sourcesPanel = document.getElementById('sourcesPanel');
-    const sourcesHeader = document.getElementById('sourcesHeader');
-    const sourcesTitle = document.getElementById('sourcesTitle');
-    const sourcesList = document.getElementById('sourcesList');
-    const historySection = document.getElementById('historySection');
-    const historyList = document.getElementById('historyList');
-    const initOverlay = document.getElementById('initOverlay');
-    const examples = document.getElementById('examples');
-    const pills = document.querySelectorAll('.pill');
-    const copyBtn = document.getElementById('copyBtn');
-    const exportBtn = document.getElementById('exportBtn');
-    const streamingIndicator = document.getElementById('streamingIndicator');
-    const connDot = document.getElementById('connDot');
-    const connectionStatus = document.getElementById('connectionStatus');
-    const confidenceMeter = document.getElementById('confidenceMeter');
-    const confidenceFill = document.getElementById('confidenceFill');
-    const confidenceValue = document.getElementById('confidenceValue');
-    const followUps = document.getElementById('followUps');
-    const followUpList = document.getElementById('followUpList');
-    const fatfWidget = document.getElementById('fatfWidget');
-    const fatfHeader = document.getElementById('fatfHeader');
-    const exportModal = document.getElementById('exportModal');
-    const exportText = document.getElementById('exportText');
-    const compareInputs = document.getElementById('compareInputs');
-    const comparePills = document.querySelectorAll('.compare-pill');
-    const modeQuery = document.getElementById('modeQuery');
-    const modeCompare = document.getElementById('modeCompare');
+var state = { mode: 'ask', j: 'all', busy: false, abort: null, demo: null, online: false,
+  question: '', answer: '', sources: [], grounding: null, done: null, lastRun: null };
 
-    // Markdown parser
-    function renderMarkdown(text) {
-        let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        var blocks = html.split(/\n\n+/);
-        var out = [];
-        for (var b = 0; b < blocks.length; b++) {
-            var block = blocks[b].trim();
-            if (!block) continue;
-            if (/^#{1,3} /.test(block)) {
-                block = block
-                    .replace(/^### (.+)$/gm, '<h3 style="margin:16px 0 8px;font-size:15px;">$1</h3>')
-                    .replace(/^## (.+)$/gm, '<h2 style="margin:18px 0 8px;font-size:16px;">$1</h2>')
-                    .replace(/^# (.+)$/gm, '<h1 style="margin:20px 0 10px;font-size:18px;">$1</h1>');
-                out.push(block);
-                continue;
-            }
-            if (/^---$/.test(block)) {
-                out.push('<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">');
-                continue;
-            }
-            if (/^[-*] |\d+\. /.test(block)) {
-                var items = block.split('\n');
-                var listItems = '';
-                for (var li = 0; li < items.length; li++) {
-                    var item = items[li].replace(/^[-*] (.+)$/, '$1').replace(/^\d+\. (.+)$/, '$1');
-                    item = inlineFormat(item);
-                    listItems += '<li>' + item + '</li>';
-                }
-                out.push('<ul>' + listItems + '</ul>');
-                continue;
-            }
-            var lines = block.split('\n');
-            var paraHtml = '';
-            for (var pl = 0; pl < lines.length; pl++) {
-                paraHtml += inlineFormat(lines[pl]);
-                if (pl < lines.length - 1) paraHtml += '<br>';
-            }
-            out.push('<p>' + paraHtml + '</p>');
-        }
-        return out.join('');
+/* ---------- helpers ---------- */
+function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function pct(v) { return v == null ? 'n/a' : Math.round(v * 100) + '%'; }
+function show(el, on) { el.classList.toggle('hidden', !on); }
+function banner(kind, html) {
+  var b = $('banner');
+  if (!kind) { b.className = 'banner'; b.innerHTML = ''; return; }
+  b.className = 'banner show ' + kind; b.innerHTML = html;
+}
+function store(key, value) {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) { return null; }
+}
+function locator(s) {
+  var parts = [];
+  if (s.section) parts.push(s.section);
+  if (s.page) parts.push('p. ' + s.page);
+  return parts.join(', ');
+}
+
+/* ---------- markdown (escaped first, then a small line-based renderer) ---------- */
+function inline(text) {
+  var out = h(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:]|$)/g, '$1<em>$2</em>');
+  return out.replace(/\[\s*(?:sources?\s*|passages?\s*)?(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\s*\]/gi, function (m, list) {
+    return list.split(/[,;]/).map(function (n) {
+      n = parseInt(n, 10);
+      var src = state.sources[n - 1];
+      if (!src) return '<button class="cite invalid" disabled title="No passage ' + n + ' was supplied">' + n + '</button>';
+      return '<button class="cite" data-n="' + n + '" title="' + h(src.title + (locator(src) ? ', ' + locator(src) : '')) + '">' + n + '</button>';
+    }).join('');
+  });
+}
+function markdown(text) {
+  var lines = text.replace(/\r/g, '').split('\n');
+  var html = [], para = [], listDepth = 0;
+  function flushPara() { if (para.length) { html.push('<p>' + para.join('<br>') + '</p>'); para = []; } }
+  function closeLists(to) { while (listDepth > to) { html.push('</li></ul>'); listDepth--; } }
+  for (var i = 0; i < lines.length; i++) {
+    var raw = lines[i], line = raw.trim();
+    if (!line) { flushPara(); closeLists(0); continue; }
+    var bullet = raw.match(/^(\s*)(?:[-*•]|\d{1,2}[.)])\s+(.*)$/);
+    var heading = line.match(/^(#{1,4})\s+(.*)$/);
+    var boldHeading = line.match(/^\*\*([^*]{2,80})\*\*:?$/);
+    if (heading || boldHeading) {
+      flushPara(); closeLists(0);
+      var title = heading ? heading[2] : boldHeading[1];
+      html.push((heading && heading[1].length > 2 ? '<h4>' : '<h3>') + inline(title.replace(/\*\*/g, '')) + (heading && heading[1].length > 2 ? '</h4>' : '</h3>'));
+    } else if (/^(-{3,}|\*{3,})$/.test(line)) {
+      flushPara(); closeLists(0); html.push('<hr>');
+    } else if (bullet) {
+      flushPara();
+      var depth = bullet[1].replace(/\t/g, '  ').length >= 2 ? 2 : 1;
+      if (depth > listDepth) { while (listDepth < depth) { html.push('<ul><li>'); listDepth++; } }
+      else { closeLists(depth); html.push('</li><li>'); }
+      html.push(inline(bullet[2]));
+    } else if (listDepth && /^\s{2,}/.test(raw)) {
+      html.push(' ' + inline(line));
+    } else {
+      closeLists(0); para.push(inline(line));
     }
+  }
+  flushPara(); closeLists(0);
+  return html.join('');
+}
 
-    function inlineFormat(text) {
-        return text
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.+?)\*/g, '<em>$1</em>')
-            .replace(/`(.+?)`/g, '<code>$1</code>');
+/* ---------- rendering ---------- */
+function resetResult() {
+  state.answer = ''; state.sources = []; state.grounding = null; state.done = null;
+  $('meta').innerHTML = ''; $('answer').innerHTML = ''; $('claims').innerHTML = ''; $('sources').innerHTML = ''; $('pipe').innerHTML = '';
+  $('trust').classList.remove('show');
+  ['answer', 'actions', 'claimsPanel', 'sourcesPanel', 'pipePanel', 'followups'].forEach(function (id) { show($(id), false); });
+  show($('skeleton'), true);
+  $('claimsPanel').open = false; $('pipePanel').open = false; $('sourcesPanel').open = true;
+  $('result').classList.add('show');
+}
+function badge(text, cls) { return '<span class="badge ' + (cls || '') + '">' + h(text) + '</span>'; }
+function setMeta(extra) {
+  var m = state.metaBase || [];
+  $('meta').innerHTML = m.concat(extra || []).join('') + '<span class="live' + (state.busy ? ' show' : '') + '" id="live"><i></i>' + h(state.liveText || 'Working') + '</span>';
+}
+var renderQueued = false;
+function renderAnswer() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(function () {
+    renderQueued = false;
+    show($('skeleton'), false); show($('answer'), true);
+    $('answer').innerHTML = markdown(state.answer);
+  });
+}
+function renderSources(sources, unused) {
+  state.sources = sources || [];
+  $('sourcesTitle').textContent = (unused ? 'Closest passages, not used' : 'Sources') + ' (' + state.sources.length + ')';
+  $('sources').innerHTML = state.sources.map(function (s, i) {
+    var official = s.provenance !== 'synthetic_fallback';
+    var meta = [s.body, s.country, s.year].concat(locator(s) ? [locator(s)] : []).map(h).join(' · ');
+    var rel = Math.max(0, Math.min(1, s.relevance_score || 0));
+    return '<div class="source' + (unused ? ' unused' : '') + '" id="src-' + (i + 1) + '">' +
+      '<div class="num">' + (i + 1) + '</div><div>' +
+      '<div class="source-title">' + h(s.title) + '<span class="tag ' + (official ? 'official' : 'synthetic') + '" title="' +
+        (official ? 'Text taken from the official instrument' : 'A hand-written summary, not official text. Confirm in the official source.') + '">' +
+        (official ? 'Official' : 'Synthetic') + '</span></div>' +
+      '<div class="source-meta">' + meta + '</div>' +
+      '<div class="source-snip">' + h(s.snippet) + (s.snippet && s.snippet.length >= 300 ? ' ...' : '') + '</div>' +
+      '<div class="source-foot"><span class="rel" title="Cross-encoder relevance to the question">Relevance <span class="rel-bar"><i style="width:' + Math.round(rel * 100) + '%"></i></span><b style="font-family:var(--mono);font-weight:500;color:var(--text)">' + rel.toFixed(2) + '</b></span>' +
+      (s.url ? '<a href="' + h(s.url) + '" target="_blank" rel="noopener noreferrer">Open the source document</a>' : '') + '</div>' +
+      '</div></div>';
+  }).join('');
+  show($('sourcesPanel'), state.sources.length > 0);
+}
+function renderGrounding(g, confidence, citations) {
+  state.grounding = g;
+  if (!g || !g.total_claims) return;
+  var total = g.total_claims, partial = g.partial_claims || 0, bad = g.unsupported_claims || 0, ok = g.verified_claims;
+  var color = g.level === 'high' ? 'var(--ok)' : g.level === 'medium' ? 'var(--warn)' : 'var(--bad)';
+  $('trustTitle').innerHTML = 'Groundedness <span style="color:' + color + '">' + pct(g.score) + '</span>';
+  var sub = ok + ' of ' + total + ' claims are supported by the retrieved passages';
+  if (g.citation_precision != null) sub += '. Citation precision ' + pct(g.citation_precision);
+  if (confidence) sub += '. Overall confidence ' + pct(confidence.overall);
+  $('trustSub').textContent = sub + '.';
+  $('claimBar').innerHTML = '<i class="s" style="flex:' + ok + '"></i><i class="p" style="flex:' + partial + '"></i><i class="u" style="flex:' + bad + '"></i>';
+  var legend = '<span class="k ks">Supported <b>' + ok + '</b></span><span class="k kp">Partial <b>' + partial + '</b></span><span class="k ku">Unsupported <b>' + bad + '</b></span>';
+  if (g.abstentions) legend += '<span>Stated gaps <b>' + g.abstentions + '</b></span>';
+  if (citations && citations.invalid_citations && citations.invalid_citations.length) legend += '<span style="color:var(--bad)">Cites a passage that does not exist: <b>' + citations.invalid_citations.join(', ') + '</b></span>';
+  $('trustLegend').innerHTML = legend;
+  $('trust').classList.add('show');
+
+  $('claimsCount').textContent = total + ' claims';
+  $('claims').innerHTML = g.claims.map(function (c) {
+    var status = c.status || (c.verified ? 'supported' : 'unsupported');
+    var cites = (c.citations || []).map(function (n) { return '<button class="cite" data-n="' + n + '">' + n + '</button>'; }).join('');
+    var notes = '';
+    if (c.missing_figures && c.missing_figures.length) {
+      notes += '<div class="claim-note flag' + (status === 'unsupported' ? ' bad' : '') + '"><b>Figure not found in any retrieved passage:</b> ' + h(c.missing_figures.join(', ')) + '</div>';
     }
-
-    // Mode toggle
-    modeQuery.addEventListener('click', () => {
-        currentMode = 'query';
-        modeQuery.classList.add('active');
-        modeCompare.classList.remove('active');
-        compareInputs.classList.remove('visible');
-        document.getElementById('jurisdictionPills').style.display = 'flex';
-        searchInput.placeholder = "e.g. What are CBN's KYC requirements for corporate accounts?";
-    });
-
-    modeCompare.addEventListener('click', () => {
-        currentMode = 'compare';
-        modeCompare.classList.add('active');
-        modeQuery.classList.remove('active');
-        compareInputs.classList.add('visible');
-        document.getElementById('jurisdictionPills').style.display = 'none';
-        searchInput.placeholder = "e.g. KYC requirements, STR filing thresholds, PEP regulations...";
-    });
-
-    // Compare jurisdiction selection
-    comparePills.forEach(pill => {
-        pill.addEventListener('click', () => {
-            var j = pill.dataset.j;
-            if (pill.classList.contains('selected')) {
-                pill.classList.remove('selected');
-                selectedCompareJurisdictions = selectedCompareJurisdictions.filter(x => x !== j);
-            } else if (selectedCompareJurisdictions.length < 4) {
-                pill.classList.add('selected');
-                selectedCompareJurisdictions.push(j);
-            }
-        });
-    });
-
-    // Keyboard shortcuts
-    document.addEventListener('keydown', function(e) {
-        if (e.key === '/' && document.activeElement !== searchInput) { e.preventDefault(); searchInput.focus(); }
-        if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchInput.focus(); }
-        if (e.key === 'Escape') {
-            if (exportModal.classList.contains('visible')) { exportModal.classList.remove('visible'); }
-            else { searchInput.value = ''; searchInput.focus(); }
-        }
-    });
-
-    // Jurisdiction pills
-    pills.forEach(pill => {
-        pill.addEventListener('click', () => {
-            pills.forEach(p => p.classList.remove('active'));
-            pill.classList.add('active');
-            currentJurisdiction = pill.dataset.j;
-        });
-    });
-
-    // Example buttons
-    const exampleQuestions = [
-        "What are CBN's KYC requirements for opening a corporate bank account in Nigeria?",
-        "Which African countries are currently on the FATF greylist and what are the compliance implications?",
-        "What is the threshold for filing a suspicious transaction report in Ghana?",
-        "What enhanced due diligence measures apply to Politically Exposed Persons in Nigeria?",
-        "What are the penalties for AML compliance failures for Nigerian banks?",
-        "How does the Bank of Ghana define beneficial ownership for KYC purposes?",
-        "What are the transaction monitoring requirements for mobile money operators in Africa?"
-    ];
-    examples.querySelectorAll('.example-btn').forEach((btn, i) => {
-        btn.addEventListener('click', () => { searchInput.value = exampleQuestions[i]; submitQuery(); });
-    });
-
-    // Sources toggle
-    sourcesHeader.addEventListener('click', () => { sourcesPanel.classList.toggle('open'); });
-
-    // FATF widget toggle
-    fatfHeader.addEventListener('click', () => { fatfWidget.classList.toggle('open'); });
-
-    // Copy button
-    copyBtn.addEventListener('click', () => {
-        if (!rawAnswer) return;
-        navigator.clipboard.writeText(rawAnswer).then(() => {
-            copyBtn.classList.add('active');
-            setTimeout(() => copyBtn.classList.remove('active'), 1500);
-        });
-    });
-
-    // Export button
-    exportBtn.addEventListener('click', () => {
-        if (!rawAnswer) return;
-        var report = generateReport();
-        exportText.textContent = report;
-        exportModal.classList.add('visible');
-    });
-
-    document.getElementById('exportCopyBtn').addEventListener('click', () => {
-        navigator.clipboard.writeText(exportText.textContent).then(() => {
-            document.getElementById('exportCopyBtn').textContent = 'Copied!';
-            setTimeout(() => { document.getElementById('exportCopyBtn').textContent = 'Copy to Clipboard'; }, 1500);
-        });
-    });
-
-    document.getElementById('exportCloseBtn').addEventListener('click', () => { exportModal.classList.remove('visible'); });
-
-    exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.remove('visible'); });
-
-    function generateReport() {
-        var date = new Date().toISOString().split('T')[0];
-        var report = '='.repeat(60) + '\n';
-        report += 'LEXAURA COMPLIANCE INTELLIGENCE REPORT\n';
-        report += '='.repeat(60) + '\n\n';
-        report += 'Generated: ' + date + '\n';
-        report += 'Query: ' + lastQuestion + '\n';
-        report += 'Jurisdiction: ' + currentJurisdiction + '\n\n';
-        report += '-'.repeat(60) + '\n';
-        report += 'ANALYSIS\n';
-        report += '-'.repeat(60) + '\n\n';
-        report += rawAnswer + '\n\n';
-        report += '-'.repeat(60) + '\n';
-        report += 'SOURCES\n';
-        report += '-'.repeat(60) + '\n\n';
-        lastSources.forEach(function(s, i) {
-            report += (i + 1) + '. ' + s.title + '\n';
-            report += '   Regulatory Body: ' + s.body + '\n';
-            report += '   Country: ' + s.country + ' | Year: ' + s.year + '\n';
-            report += '   Relevance: ' + s.relevance_score.toFixed(2) + '\n\n';
-        });
-        report += '-'.repeat(60) + '\n';
-        report += 'DISCLAIMER: This report is generated by LEXAURA AI for informational\n';
-        report += 'purposes only. Always verify with the latest official regulatory\n';
-        report += 'publications before making compliance decisions.\n';
-        report += '-'.repeat(60) + '\n';
-        return report;
+    if (c.supporting_span) {
+      notes += '<div class="claim-note"><b>' + h(c.source_title || 'Source') + '</b> (similarity ' + (c.similarity || 0).toFixed(2) + ')<br>' + h(c.supporting_span) + '</div>';
+    } else if (status === 'unsupported') {
+      notes += '<div class="claim-note flag bad">No retrieved passage supports this sentence (best similarity ' + (c.similarity || 0).toFixed(2) + ').</div>';
     }
-
-    // Search handlers
-    searchInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !isQuerying) submitQuery(); });
-    searchBtn.addEventListener('click', () => { if (!isQuerying) submitQuery(); });
-
-    // History
-    function loadHistory() {
-        let history = [];
-        try { history = JSON.parse(localStorage.getItem('lexaura_history') || '[]'); } catch {}
-        if (history.length === 0) { historySection.classList.remove('visible'); return; }
-        historySection.classList.add('visible');
-        historyList.innerHTML = '';
-        history.slice(0, 5).forEach(q => {
-            const item = document.createElement('div');
-            item.className = 'history-item';
-            item.textContent = q;
-            item.addEventListener('click', () => { searchInput.value = q; submitQuery(); });
-            historyList.appendChild(item);
-        });
+    if (c.citation_supported === false && status !== 'unsupported') {
+      notes += '<div class="claim-note flag">The passage this sentence cites is not the one that supports it.</div>';
     }
+    return '<div class="claim"><div class="claim-head"><span class="verdict ' + status + '">' + status + '</span><span class="claim-text">' + h(c.claim) + cites + '</span></div>' + notes + '</div>';
+  }).join('');
+  show($('claimsPanel'), true);
+  if (partial + bad > 0) $('claimsPanel').open = true;
+}
+function renderPipeline(timings, usage, trace) {
+  timings = timings || {};
+  var total = 0, parts = [];
+  STAGES.forEach(function (st) { if (timings[st[0]] != null) { total += timings[st[0]]; parts.push(st); } });
+  if (!parts.length && !trace) return;
+  var html = '';
+  if (parts.length) {
+    html += '<div class="stagebar">' + parts.map(function (st) { return '<i style="flex:' + Math.max(timings[st[0]], total * 0.01) + ';background:' + st[2] + '" title="' + st[1] + ': ' + timings[st[0]] + ' ms"></i>'; }).join('') + '</div>';
+    html += '<div class="stages">' + parts.map(function (st) { return '<span style="--c:' + st[2] + '">' + st[1] + ' <b>' + timings[st[0]] + ' ms</b></span>'; }).join('') + '</div>';
+  }
+  var kv = [];
+  if (timings.first_token_ms != null) kv.push('First token after <code>' + timings.first_token_ms + ' ms</code>');
+  if (usage && usage.model) kv.push('Model <code>' + h(usage.model) + '</code>' + (usage.input_tokens != null ? ', <code>' + usage.input_tokens + '</code> tokens in, <code>' + (usage.output_tokens == null ? '?' : usage.output_tokens) + '</code> out' : ''));
+  if (trace) {
+    kv.push('Retrieval <code>' + h(trace.mode) + '</code>: <code>' + trace.dense_candidates + '</code> dense and <code>' + trace.bm25_candidates + '</code> BM25 candidates, <code>' + trace.both_candidates + '</code> found by both, fused with RRF (k=' + trace.rrf_k + ')' + (trace.rerank ? ', reranked by <code>' + h(trace.reranker_model) + '</code>' : ''));
+    if (trace.top_score != null) kv.push('Best passage relevance <code>' + trace.top_score.toFixed(3) + '</code>, abstention threshold <code>' + trace.abstain_threshold + '</code>');
+    if (trace.expansion_terms && trace.expansion_terms.length) kv.push('Lexical query expanded with ' + trace.expansion_terms.slice(0, 18).map(function (t) { return '<span class="term">' + h(t) + '</span>'; }).join(''));
+  }
+  if (kv.length) html += '<div class="kv">' + kv.join('<br>') + '</div>';
+  if (trace && trace.candidates) {
+    var f = function (v, d) { return v == null ? '<span style="color:var(--faint)">none</span>' : (d == null ? v : v.toFixed(d)); };
+    html += '<div class="scroll-x" style="margin-top:12px"><table><thead><tr><th>Candidate passage</th><th class="n">Dense rank</th><th class="n">BM25 rank</th><th class="n">RRF</th><th class="n">Rerank</th></tr></thead><tbody>' +
+      trace.candidates.map(function (c) {
+        return '<tr class="' + (c.selected ? 'sel' : '') + '" title="' + h(c.snippet) + '"><td>' + (c.selected ? '<b style="color:var(--gold)">kept</b> ' : '') + h(c.source_title) +
+          (c.page ? ' <span style="color:var(--faint)">p. ' + c.page + '</span>' : '') + '</td><td class="n">' + f(c.dense_rank) + '</td><td class="n">' + f(c.bm25_rank) +
+          '</td><td class="n">' + f(c.rrf_score, 4) + '</td><td class="n">' + f(c.rerank_score, 3) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  $('pipe').innerHTML = html;
+  $('pipeSummary').textContent = total ? (total / 1000).toFixed(1) + ' s across ' + parts.length + ' stages' : '';
+  show($('pipePanel'), true);
+}
+function renderFollowups(list) {
+  $('followList').innerHTML = '';
+  (list || []).forEach(function (q) {
+    var b = document.createElement('button');
+    b.className = 'follow'; b.textContent = q;
+    b.addEventListener('click', function () { setMode('ask'); $('q').value = q; run(); });
+    $('followList').appendChild(b);
+  });
+  show($('followups'), !!(list && list.length));
+}
 
-    function saveToHistory(question) {
-        let history = [];
-        try { history = JSON.parse(localStorage.getItem('lexaura_history') || '[]'); } catch {}
-        history = history.filter(q => q !== question);
-        history.unshift(question);
-        history = history.slice(0, 5);
-        localStorage.setItem('lexaura_history', JSON.stringify(history));
-        loadHistory();
+/* ---------- event handling shared by live streams and recorded replays ---------- */
+function onSources(d) {
+  var base = [];
+  if (state.mode === 'compare') base.push(badge('Comparison', 'gold'));
+  else if (d.category) base.push(badge(d.category, 'gold'));
+  if (d.risk_level) base.push(badge(d.risk_level + ' risk', d.risk_level === 'low' ? 'ok' : d.risk_level === 'medium' ? 'warn' : 'bad'));
+  base.push(badge(state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(' / ') : J_LABEL[state.j], 'blue'));
+  state.metaBase = base; state.followups = d.follow_up_questions; state.trace = d.trace;
+  state.liveText = 'Writing the answer';
+  renderSources(d.sources, false);
+  setMeta();
+}
+function onNotice(d) {
+  if (d.answer_mode === 'abstained') {
+    banner('info', '<b>Declined to answer.</b> ' + h(d.message || '') + ' This is the system working as designed: it does not guess when the corpus has nothing relevant.');
+    renderSources(state.sources, true);
+  } else {
+    banner('warn', '<b>' + h(d.message || 'Extractive answer.') + '</b> The passages below are quoted directly from the sources.');
+  }
+}
+function onDone(d) {
+  state.done = d; state.busy = false;
+  var extra = [];
+  if (d.answer_mode === 'extractive') extra.push(badge('Extractive', 'warn'));
+  if (d.answer_mode === 'abstained') extra.push(badge('Declined', 'blue'));
+  if (d.cached) extra.push(badge('Cached'));
+  if (d.recorded) extra.push(badge('Recorded', 'blue'));
+  if (d.processing_time_ms) extra.push(badge((d.processing_time_ms / 1000).toFixed(1) + ' s'));
+  setMeta(extra);
+  renderAnswerNow();
+  renderGrounding(d.grounding, d.confidence, d.citations);
+  renderPipeline(d.timings_ms, d.usage, state.trace);
+  if (d.answer_mode !== 'abstained') renderFollowups(state.followups);
+  show($('actions'), true);
+}
+function renderAnswerNow() { show($('skeleton'), false); show($('answer'), true); $('answer').innerHTML = markdown(state.answer); }
+function handleEvent(d) {
+  if (d.type === 'sources') onSources(d);
+  else if (d.type === 'token') { state.answer += d.token; renderAnswer(); }
+  else if (d.type === 'notice') onNotice(d);
+  else if (d.type === 'done') onDone(d);
+  else if (d.type === 'error') {
+    state.busy = false; setMeta([badge('Interrupted', 'bad')]); renderAnswerNow();
+    banner('err', h(d.message || 'The answer was interrupted.') + ' <button id="retryBtn">Try again</button>');
+  }
+}
+
+/* ---------- running a query ---------- */
+function setBusy(on) {
+  state.busy = on;
+  var go = $('go');
+  go.classList.toggle('stop', on);
+  go.setAttribute('aria-label', on ? 'Stop' : 'Ask');
+  $('goIcon').innerHTML = on ? '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>' : '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>';
+}
+function compareSelection() {
+  return Array.prototype.filter.call(document.querySelectorAll('[data-c]'), function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.c; });
+}
+async function run() {
+  var question = $('q').value.trim();
+  if (!question) { $('q').focus(); return; }
+  if (state.busy) return;
+  state.question = question; state.liveText = 'Retrieving passages';
+  state.compareList = compareSelection();
+  if (state.mode === 'compare' && state.compareList.length < 2) { banner('warn', 'Pick at least two jurisdictions to compare.'); return; }
+  state.lastRun = { q: question, mode: state.mode, j: state.j, c: state.compareList };
+  banner(null); resetResult(); state.metaBase = []; setBusy(true); setMeta();
+  remember(state.lastRun); syncUrl();
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    if (state.demo) await runRecorded(question);
+    else if (state.mode === 'compare') await runCompare(question);
+    else await runStream(question);
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      if (state.answer) { renderAnswerNow(); show($('actions'), true); setMeta([badge('Stopped')]); }
+      else $('result').classList.remove('show');
+    } else {
+      $('result').classList.remove('show');
+      var msg = (err && err.message) || 'Something went wrong.';
+      if (msg === 'Failed to fetch' || /NetworkError|Load failed/.test(msg)) msg = 'The server could not be reached. Check your connection and try again.';
+      banner('err', h(msg) + ' <button id="retryBtn">Try again</button>');
     }
-
-    // Confidence display
-    function showConfidence(confidence) {
-        if (!confidence) return;
-        confidenceMeter.style.display = 'flex';
-        var pct = Math.round(confidence.overall * 100);
-        confidenceFill.style.width = pct + '%';
-        confidenceFill.className = 'confidence-fill ' + confidence.level;
-        confidenceValue.textContent = pct + '%';
-        confidenceValue.style.color =
-            confidence.level === 'high' ? 'var(--success)' :
-            confidence.level === 'medium' ? 'var(--warning)' : 'var(--error)';
+  } finally {
+    setBusy(false); state.abort = null;
+    var live = $('live'); if (live) live.classList.remove('show');
+  }
+}
+async function post(path, body) {
+  state.abort = new AbortController();
+  var res = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: state.abort.signal });
+  if (!res.ok) {
+    var detail = await res.json().catch(function () { return {}; });
+    throw new Error(typeof detail.detail === 'string' ? detail.detail : 'The request failed (' + res.status + ').');
+  }
+  return res;
+}
+async function runStream(question) {
+  var res = await post('/api/query/stream', { question: question, jurisdiction: state.j, top_k: 5, include_trace: true });
+  var reader = res.body.getReader(), decoder = new TextDecoder(), buffer = '';
+  while (true) {
+    var chunk = await reader.read();
+    if (chunk.done) break;
+    buffer += decoder.decode(chunk.value, { stream: true });
+    var frames = buffer.split('\n\n');
+    buffer = frames.pop();
+    for (var i = 0; i < frames.length; i++) {
+      var line = frames[i].trim();
+      if (line.indexOf('data: ') !== 0) continue;
+      var data;
+      try { data = JSON.parse(line.slice(6)); } catch (e) { continue; }
+      handleEvent(data);
     }
+  }
+  if (state.busy && !state.done) { renderAnswerNow(); throw new Error('The connection closed before the answer finished.'); }
+}
+async function runCompare(topic) {
+  state.liveText = 'Retrieving and comparing';
+  setMeta();
+  var res = await post('/api/compare', { topic: topic, jurisdictions: state.compareList, top_k: 3 });
+  var d = await res.json();
+  presentCompare(d);
+}
+function presentCompare(d) {
+  onSources({ sources: d.sources, risk_level: d.risk_level, follow_up_questions: [], trace: null });
+  state.answer = d.synthesis;
+  onDone({ answer_mode: 'generated', grounding: d.grounding, citations: d.citations, confidence: null, timings_ms: {}, usage: d.usage, processing_time_ms: d.processing_time_ms, recorded: d.recorded });
+}
+function sleep(ms, signal) {
+  return new Promise(function (resolve, reject) {
+    var t = setTimeout(resolve, ms);
+    if (signal) signal.addEventListener('abort', function () { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); });
+  });
+}
+async function runRecorded(question) {
+  state.abort = new AbortController();
+  var norm = function (s) { return s.toLowerCase().replace(/\s+/g, ' ').trim(); };
+  if (state.mode === 'compare') {
+    var rc = (state.demo.compare || [])[0];
+    if (!rc) throw new Error('No comparison was recorded. Run the backend to use Compare.');
+    state.compareList = rc.jurisdictions; state.question = rc.topic; $('q').value = rc.topic;
+    await sleep(500, state.abort.signal);
+    presentCompare(Object.assign({ recorded: true }, rc.response));
+    return;
+  }
+  var rec = (state.demo.queries || []).filter(function (r) { return norm(r.question) === norm(question); })[0];
+  if (!rec) throw new Error('The live backend is offline, so only the recorded example questions can be replayed. Pick one of the examples above.');
+  var r = rec.response;
+  state.j = rec.jurisdiction; syncChips();
+  await sleep(350, state.abort.signal);
+  onSources({ sources: r.sources, category: r.category, risk_level: r.risk_level, follow_up_questions: [], trace: r.trace });
+  if (r.answer_mode !== 'generated') onNotice({ answer_mode: r.answer_mode, message: r.notice });
+  for (var i = 0; i < r.answer.length; i += 14) {
+    state.answer += r.answer.slice(i, i + 14); renderAnswer();
+    await sleep(12, state.abort.signal);
+  }
+  onDone(Object.assign({}, r, { recorded: true, cached: false }));
+}
 
-    // Follow-up questions
-    function showFollowUps(questions) {
-        if (!questions || questions.length === 0) { followUps.classList.remove('visible'); return; }
-        followUps.classList.add('visible');
-        followUpList.innerHTML = '';
-        questions.forEach(function(q) {
-            var btn = document.createElement('button');
-            btn.className = 'follow-up-btn';
-            btn.textContent = q;
-            btn.addEventListener('click', function() {
-                searchInput.value = q;
-                submitQuery();
-            });
-            followUpList.appendChild(btn);
-        });
+/* ---------- mode, chips, history, links ---------- */
+function setMode(mode) {
+  state.mode = mode;
+  $('modeAsk').setAttribute('aria-selected', mode === 'ask');
+  $('modeCompare').setAttribute('aria-selected', mode === 'compare');
+  show($('askControls'), mode === 'ask'); show($('compareControls'), mode === 'compare');
+  show($('examples'), mode === 'ask');
+  $('q').placeholder = mode === 'ask' ? 'What enhanced due diligence applies to PEPs in Nigeria?' : 'A topic, for example: suspicious transaction reporting';
+}
+function syncChips() {
+  document.querySelectorAll('[data-j]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.j === state.j); });
+}
+function remember(runInfo) {
+  var list = (store('lexaura_recent') || []).filter(function (r) { return !(r.q === runInfo.q && r.mode === runInfo.mode); });
+  list.unshift(runInfo);
+  store('lexaura_recent', list.slice(0, 6));
+  renderHistory();
+}
+function renderHistory() {
+  var list = store('lexaura_recent') || [];
+  $('historyList').innerHTML = '';
+  list.forEach(function (r) {
+    var b = document.createElement('button');
+    b.className = 'history-item';
+    b.innerHTML = badge(r.mode === 'compare' ? 'Compare' : (J_LABEL[r.j] || 'All'), r.mode === 'compare' ? 'gold' : 'blue') + '<span>' + h(r.q) + '</span>';
+    b.addEventListener('click', function () { restore(r); run(); });
+    $('historyList').appendChild(b);
+  });
+  show($('history'), list.length > 0);
+}
+function restore(r) {
+  setMode(r.mode === 'compare' ? 'compare' : 'ask');
+  $('q').value = r.q;
+  if (r.mode === 'compare' && r.c) document.querySelectorAll('[data-c]').forEach(function (b) { b.setAttribute('aria-pressed', r.c.indexOf(b.dataset.c) >= 0); });
+  else { state.j = J_LABEL[r.j] ? r.j : 'all'; syncChips(); }
+}
+function shareUrl() {
+  var r = state.lastRun; if (!r) return location.href;
+  var p = new URLSearchParams();
+  p.set('q', r.q);
+  if (r.mode === 'compare') p.set('compare', r.c.join(',')); else if (r.j !== 'all') p.set('j', r.j);
+  return location.origin + location.pathname + '?' + p.toString();
+}
+function syncUrl() { try { history.replaceState(null, '', shareUrl()); } catch (e) {} }
+function flashButton(btn, text) { var old = btn.textContent; btn.textContent = text; setTimeout(function () { btn.textContent = old; }, 1400); }
+function copyText(text, btn) {
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { flashButton(btn, 'Copied'); }, function () { flashButton(btn, 'Copy failed'); });
+  else flashButton(btn, 'Copy not available');
+}
+function buildReport() {
+  var g = state.grounding, lines = ['# LEXAURA research note', '', '**Question:** ' + state.question, '**Scope:** ' + (state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(', ') : J_LABEL[state.j]), '**Date:** ' + new Date().toISOString().slice(0, 10), '', '## Answer', '', state.answer, ''];
+  if (g && g.total_claims) {
+    lines.push('## Claim check', '', g.verified_claims + ' of ' + g.total_claims + ' claims supported, ' + (g.partial_claims || 0) + ' partial, ' + (g.unsupported_claims || 0) + ' unsupported. Groundedness ' + pct(g.score) + '.', '');
+    g.claims.forEach(function (c) { if ((c.status || 'supported') !== 'supported') lines.push('- ' + (c.status || '').toUpperCase() + ': ' + c.claim + (c.missing_figures && c.missing_figures.length ? ' (figure not in sources: ' + c.missing_figures.join(', ') + ')' : '')); });
+    lines.push('');
+  }
+  lines.push('## Sources', '');
+  state.sources.forEach(function (s, i) {
+    lines.push('[' + (i + 1) + '] ' + s.title + ' (' + s.country + ', ' + s.year + ')' + (locator(s) ? ', ' + locator(s) : '') + (s.provenance === 'synthetic_fallback' ? ' [synthetic summary]' : '') + (s.url ? ' ' + s.url : ''));
+  });
+  lines.push('', 'This note is a research aid, not legal advice. Check each point against the cited instrument.');
+  return lines.join('\n');
+}
+
+/* ---------- modals ---------- */
+var lastFocus = null;
+function openModal(id) {
+  lastFocus = document.activeElement;
+  $(id).classList.add('show');
+  $(id).querySelector('.close').focus();
+  if (id === 'corpusModal') loadCorpus();
+  if (id === 'evalModal') loadEval();
+}
+function closeModals() {
+  var open = document.querySelector('.overlay.show');
+  if (!open) return false;
+  open.classList.remove('show');
+  if (lastFocus) lastFocus.focus();
+  return true;
+}
+async function getJson(path, demoKey) {
+  if (state.demo) return state.demo[demoKey];
+  var res = await fetch(API + path);
+  if (!res.ok) throw new Error('Request failed');
+  return res.json();
+}
+async function loadCorpus() {
+  var body = $('corpusBody');
+  try {
+    var c = await getJson('/api/documents', 'corpus');
+    if (!c || !c.items) throw new Error('none');
+    $('corpusSub').textContent = c.documents + ' documents split into ' + c.chunks + ' passages. ' + c.official_documents + ' are official instruments, ' + c.synthetic_documents + ' are synthetic summaries.';
+    var byCountry = {};
+    c.items.forEach(function (d) { (byCountry[d.country] = byCountry[d.country] || []).push(d); });
+    body.innerHTML = Object.keys(byCountry).sort().map(function (country) {
+      return '<h3>' + h(country) + '</h3><div class="scroll-x"><table><thead><tr><th>Document</th><th>Issuer</th><th class="n">Year</th><th class="n">Passages</th></tr></thead><tbody>' +
+        byCountry[country].map(function (d) {
+          var official = d.provenance !== 'synthetic_fallback';
+          return '<tr><td>' + (d.url && official ? '<a href="' + h(d.url) + '" target="_blank" rel="noopener noreferrer">' + h(d.title) + '</a>' : h(d.title)) + '<span class="tag ' + (official ? 'official' : 'synthetic') + '">' + (official ? 'Official' : 'Synthetic') + '</span></td><td>' + h(d.body) + '</td><td class="n">' + d.year + '</td><td class="n">' + d.chunk_count + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }).join('');
+  } catch (e) { body.innerHTML = '<p>The corpus listing is not available right now.</p>'; }
+}
+async function loadEval() {
+  var body = $('evalBody');
+  try {
+    var s = await getJson('/api/eval/scorecard', 'scorecard');
+    if (!s || !s.retrieval) { body.innerHTML = '<p>No scorecard has been generated yet. Run <code>python scripts/evaluate.py --retrieval-only</code>.</p>'; return; }
+    var r = s.retrieval, a = s.abstention, g = s.generation, k = r.top_k;
+    $('evalSub').textContent = 'Run on ' + s.generated_at.slice(0, 10) + ' against ' + s.corpus.documents + ' documents (' + s.corpus.chunks + ' passages).';
+    var tile = function (v, l) { return '<div class="tile"><b>' + v + '</b><span>' + l + '</span></div>'; };
+    var html = '<div class="tiles">' + tile(pct(s.summary.passage_hit_at_k), 'Passage hit@' + k) + tile(s.summary.mrr.toFixed(2), 'MRR') +
+      tile(pct(s.summary.out_of_scope_decline_rate), 'Out-of-scope declined') + tile(pct(s.summary.in_scope_answer_rate), 'In-scope answered') +
+      (g && g.num_questions ? tile(pct(g.groundedness), 'Groundedness') + tile(pct(g.citation_precision), 'Citation precision') : '') + '</div>';
+    html += '<h3>Retrieval ablation</h3><p>' + r.num_questions + ' questions, each run through five retriever configurations. No language model is involved, so these numbers are reproducible. The highlighted row is what the app runs.</p>' +
+      '<div class="scroll-x"><table><thead><tr><th>Configuration</th><th class="n">Doc hit@1</th><th class="n">Doc hit@' + k + '</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th><th class="n">Latency</th></tr></thead><tbody>' +
+      r.ablation.map(function (row) {
+        return '<tr class="' + (row.name === r.production_config ? 'prod' : '') + '"><td>' + h(row.name) + '</td><td class="n">' + pct(row.hit_at_1) + '</td><td class="n">' + pct(row.hit_at_k) + '</td><td class="n">' + pct(row.passage_hit_at_k) +
+          '<span class="mini"><i style="width:' + Math.round(row.passage_hit_at_k * 100) + '%"></i></span></td><td class="n">' + row.mrr.toFixed(3) + '</td><td class="n">' + row.mean_latency_ms + ' ms</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p><b>Doc hit</b>: an expected instrument is in the top ' + k + '. <b>Passage hit</b>: a returned passage is from an expected instrument and contains an expected fact, which is the stricter test. <b>MRR</b> is over the first passage hit.</p>';
+    html += '<h3>Abstention</h3><p>The system should answer what the corpus covers and decline what it does not. Threshold <code>' + a.threshold + '</code> on the best reranked passage.</p>' +
+      '<div class="scroll-x"><table><thead><tr><th>Question type</th><th class="n">Questions</th><th class="n">Correct</th><th class="n">Rate</th></tr></thead><tbody>' +
+      '<tr><td>In scope, should answer</td><td class="n">' + a.in_scope_questions + '</td><td class="n">' + a.in_scope_answered + '</td><td class="n">' + pct(a.in_scope_answer_rate) + '</td></tr>' +
+      '<tr><td>Out of scope, should decline</td><td class="n">' + a.out_of_scope_questions + '</td><td class="n">' + a.out_of_scope_declined + '</td><td class="n">' + pct(a.out_of_scope_decline_rate) + '</td></tr></tbody></table></div><p>' + h(a.note) + '</p>';
+    html += '<h3>Generation</h3>';
+    if (g && g.num_questions) {
+      html += '<p>' + g.num_questions + ' questions answered by <code>' + h(g.model) + '</code> on ' + g.generated_at.slice(0, 10) + (g.stopped_early ? '. The run stopped early: ' + h(g.stopped_early) : '') + '.</p>' +
+        '<div class="scroll-x"><table><tbody>' +
+        '<tr><td>Groundedness: weighted share of claims supported by the passages</td><td class="n">' + pct(g.groundedness) + '</td></tr>' +
+        '<tr><td>Citation coverage: claims carrying a citation</td><td class="n">' + pct(g.citation_coverage) + '</td></tr>' +
+        '<tr><td>Citation precision: the cited passage supports the claim</td><td class="n">' + pct(g.citation_precision) + '</td></tr>' +
+        '<tr><td>Answers citing a passage number that does not exist</td><td class="n">' + g.answers_with_invalid_citation + ' of ' + g.num_questions + '</td></tr>' +
+        '<tr><td>Fact accuracy: expected facts present in the answer</td><td class="n">' + pct(g.fact_accuracy) + '</td></tr>' +
+        (g.judge_quality != null ? '<tr><td>LLM judge quality</td><td class="n">' + pct(g.judge_quality) + '</td></tr>' : '') + '</tbody></table></div>';
+    } else {
+      html += '<p>Not run yet. This section needs language model quota, and the free tier allows about 20 calls a day. The retrieval and abstention sections above cover the full question set without it.</p>';
     }
+    body.innerHTML = html;
+  } catch (e) { body.innerHTML = '<p>The scorecard is not available right now.</p>'; }
+}
 
-    // Main query
-    async function submitQuery() {
-        const question = searchInput.value.trim();
-        if (!question || isQuerying) return;
-
-        // If in compare mode, submit comparison
-        if (currentMode === 'compare') {
-            await submitComparison(question);
-            return;
-        }
-
-        isQuerying = true;
-        searchBtn.disabled = true;
-        rawAnswer = '';
-        lastQuestion = question;
-        lastSources = [];
-        errorMsg.classList.remove('visible');
-        answerSection.classList.remove('visible');
-        loadingSection.classList.add('visible');
-        answerContent.innerHTML = '';
-        sourcesList.innerHTML = '';
-        sourcesPanel.classList.remove('open');
-        answerMeta.innerHTML = '';
-        streamingIndicator.style.display = 'none';
-        confidenceMeter.style.display = 'none';
-        groundingBadge.style.display = 'none';
-        groundingPanel.classList.remove('open');
-        claimList.innerHTML = '';
-        tracePanel.classList.remove('visible');
-        traceBody.innerHTML = '';
-        followUps.classList.remove('visible');
-        fatfWidget.classList.remove('visible');
-
-        saveToHistory(question);
-
-        try {
-            const res = await fetch(API_BASE + '/api/query/stream', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ question: question, jurisdiction: currentJurisdiction, top_k: 5, include_trace: xrayEnabled })
-            });
-
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw new Error(err.detail || 'Request failed');
-            }
-
-            loadingSection.classList.remove('visible');
-            answerSection.classList.add('visible');
-            streamingIndicator.style.display = 'flex';
-
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            let fullAnswer = '';
-            let buffer = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
-
-                for (const line of lines) {
-                    if (!line.startsWith('data: ')) continue;
-                    const jsonStr = line.slice(6).trim();
-                    if (!jsonStr) continue;
-
-                    try {
-                        const data = JSON.parse(jsonStr);
-
-                        if (data.type === 'sources') {
-                            lastSources = data.sources;
-                            renderSources(data.sources);
-                            if (data.category) {
-                                answerMeta.innerHTML += '<span class="badge badge-category">' + escHtml(data.category) + '</span>';
-                            }
-                            if (data.risk_level) {
-                                answerMeta.innerHTML += '<span class="badge badge-risk-' + data.risk_level + '">' + escHtml(data.risk_level) + ' risk</span>';
-                            }
-                            if (data.follow_up_questions) {
-                                showFollowUps(data.follow_up_questions);
-                            }
-                            if (data.trace) {
-                                renderTrace(data.trace);
-                            }
-                        } else if (data.type === 'token') {
-                            fullAnswer += data.token;
-                            answerContent.innerHTML = renderMarkdown(fullAnswer);
-                        } else if (data.type === 'done') {
-                            streamingIndicator.style.display = 'none';
-                            rawAnswer = fullAnswer;
-                            var jLabel = currentJurisdiction === 'all' ? 'All Jurisdictions' : currentJurisdiction.replace('_', ' ');
-                            answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
-                            answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(jLabel) + '</span>';
-                            if (data.confidence) showConfidence(data.confidence);
-                            if (data.grounding) showGrounding(data.grounding);
-                        } else if (data.type === 'error') {
-                            streamingIndicator.style.display = 'none';
-                            answerContent.innerHTML = '<p style="color:var(--error)">' + escHtml(data.message || 'Generation failed.') + '</p>';
-                        }
-                    } catch {}
-                }
-            }
-
-            streamingIndicator.style.display = 'none';
-            if (fullAnswer) rawAnswer = fullAnswer;
-            answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-            // Show FATF widget if query mentions greylist
-            if (question.toLowerCase().includes('greylist') || question.toLowerCase().includes('grey list') || question.toLowerCase().includes('fatf')) {
-                fatfWidget.classList.add('visible');
-            }
-
-        } catch (err) {
-            loadingSection.classList.remove('visible');
-            streamingIndicator.style.display = 'none';
-            var msg = err.message || '';
-            if (!backendConnected || msg === 'Failed to fetch' || msg.includes('NetworkError')) {
-                errorMsg.textContent = 'Unable to reach the server. Please check your connection and try again.';
-            } else if (msg.includes('rate-limit') || msg.includes('429')) {
-                errorMsg.textContent = 'The AI service is temporarily rate-limited. Please wait a moment and try again.';
-            } else {
-                errorMsg.textContent = msg || "We couldn't process your question. Please try rephrasing.";
-            }
-            errorMsg.classList.add('visible');
-        } finally {
-            isQuerying = false;
-            searchBtn.disabled = false;
-        }
+/* ---------- health and recorded mode ---------- */
+function setStatus(kind, text) { $('statusDot').className = 'dot ' + kind; $('statusText').textContent = text; }
+function applyHealth(d) {
+  $('footCorpus').textContent = 'Corpus: ' + d.documents_indexed + ' documents, ' + d.chunks_indexed + ' passages';
+  $('footModel').textContent = 'Model: ' + d.model;
+  $('footVersion').textContent = 'v' + (d.version || '');
+}
+async function checkHealth() {
+  try {
+    var res = await fetch(API + '/health', { cache: 'no-store' });
+    if (!res.ok) throw new Error('bad status');
+    var d = await res.json();
+    if (!d || !d.status) throw new Error('not the API');
+    applyHealth(d);
+    state.online = true;
+    if (d.status === 'ok') {
+      setStatus('ok', 'Live');
+      if (!d.llm_configured) banner('warn', '<b>No language model key is configured on this server.</b> Answers will quote the retrieved passages directly.');
+      return 'ok';
     }
+    if (d.status === 'initializing') { setStatus('', 'Indexing documents'); banner('info', 'LEXAURA is indexing its documents for the first time. This takes a few minutes. The page will update when it is ready.'); return 'wait'; }
+    setStatus('off', 'Degraded'); banner('err', 'The backend is running but its document index is not available' + (d.ingestion_error ? ': ' + h(d.ingestion_error) : '.')); return 'wait';
+  } catch (e) { return 'down'; }
+}
+async function enterRecordedMode() {
+  try {
+    var res = await fetch('demo-data.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('none');
+    state.demo = await res.json();
+    if (!state.demo.queries) throw new Error('bad');
+  } catch (e) {
+    state.demo = null; setStatus('off', 'Offline');
+    banner('err', 'The LEXAURA backend cannot be reached. The <a href="https://github.com/PatrickAttankurugu/lexaura">repository</a> has instructions to run it locally.');
+    return;
+  }
+  setStatus('demo', 'Recorded demo');
+  if (state.demo.health) applyHealth(state.demo.health);
+  banner('info', '<b>Recorded demo.</b> The live backend is offline, so the example questions replay real answers recorded on ' + h((state.demo.recorded_at || '').slice(0, 10)) + ', with their sources, claim checks and retrieval traces. Free-text questions need the backend running.');
+  buildExamples(state.demo.queries.map(function (r) { return { label: r.label || r.question, q: r.question, j: r.jurisdiction, oos: r.response.answer_mode === 'abstained' }; }));
+}
+async function boot() {
+  var attempts = 0;
+  while (true) {
+    var result = await checkHealth();
+    if (result === 'ok') { if (attempts > 0) banner(null); break; }
+    if (result === 'down') { attempts++; if (attempts >= 2) { await enterRecordedMode(); break; } await sleep(1500); continue; }
+    await sleep(4000);
+  }
+  var p = new URLSearchParams(location.search);
+  if (p.get('q')) {
+    var compare = (p.get('compare') || '').split(',').filter(function (j) { return J_LABEL[j] && j !== 'all'; });
+    restore({ q: p.get('q').slice(0, 500), mode: compare.length >= 2 ? 'compare' : 'ask', j: p.get('j') || 'all', c: compare });
+    run();
+  }
+}
+function buildExamples(list) {
+  $('examples').innerHTML = '';
+  list.forEach(function (ex) {
+    var b = document.createElement('button');
+    b.className = 'example' + (ex.oos ? ' oos' : '');
+    b.textContent = ex.label;
+    b.title = ex.q;
+    b.addEventListener('click', function () { setMode('ask'); $('q').value = ex.q; state.j = ex.j || 'all'; syncChips(); run(); });
+    $('examples').appendChild(b);
+  });
+}
 
-    // Comparison mode
-    async function submitComparison(topic) {
-        if (selectedCompareJurisdictions.length < 2) {
-            errorMsg.textContent = 'Please select at least 2 jurisdictions to compare.';
-            errorMsg.classList.add('visible');
-            return;
-        }
+/* ---------- wiring ---------- */
+$('searchForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (state.busy) { if (state.abort) state.abort.abort(); } else run();
+});
+$('modeAsk').addEventListener('click', function () { setMode('ask'); });
+$('modeCompare').addEventListener('click', function () { setMode('compare'); });
+document.querySelectorAll('[data-j]').forEach(function (b) { b.addEventListener('click', function () { state.j = b.dataset.j; syncChips(); }); });
+document.querySelectorAll('[data-c]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var on = b.getAttribute('aria-pressed') === 'true';
+    if (!on && compareSelection().length >= 4) return;
+    b.setAttribute('aria-pressed', !on);
+  });
+});
+document.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openModal(b.dataset.open); }); });
+document.querySelectorAll('.overlay').forEach(function (o) {
+  o.addEventListener('click', function (e) { if (e.target === o || e.target.classList.contains('close')) closeModals(); });
+});
+document.addEventListener('click', function (e) {
+  var cite = e.target.closest ? e.target.closest('.cite[data-n]') : null;
+  if (cite) {
+    var card = $('src-' + cite.dataset.n);
+    if (card) { $('sourcesPanel').open = true; card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('flash'); setTimeout(function () { card.classList.remove('flash'); }, 1600); }
+  }
+  if (e.target.id === 'retryBtn' && state.lastRun) { restore(state.lastRun); run(); }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { if (!closeModals() && state.busy && state.abort) state.abort.abort(); }
+  else if (e.key === '/' && document.activeElement !== $('q') && !document.querySelector('.overlay.show')) { e.preventDefault(); $('q').focus(); }
+});
+$('inspectBtn').addEventListener('click', function () { var p = $('claimsPanel'); p.open = true; p.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('copyBtn').addEventListener('click', function () { copyText(state.answer, $('copyBtn')); });
+$('shareBtn').addEventListener('click', function () { copyText(shareUrl(), $('shareBtn')); });
+$('exportBtn').addEventListener('click', function () {
+  var blob = new Blob([buildReport()], { type: 'text/markdown' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'lexaura-research-note.md';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+});
 
-        isQuerying = true;
-        searchBtn.disabled = true;
-        rawAnswer = '';
-        lastQuestion = topic;
-        errorMsg.classList.remove('visible');
-        answerSection.classList.remove('visible');
-        loadingSection.classList.add('visible');
-        answerContent.innerHTML = '';
-        sourcesList.innerHTML = '';
-        answerMeta.innerHTML = '';
-        confidenceMeter.style.display = 'none';
-        followUps.classList.remove('visible');
-
-        saveToHistory('[Compare] ' + topic);
-
-        try {
-            var res = await fetch(API_BASE + '/api/compare', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic: topic, jurisdictions: selectedCompareJurisdictions, top_k: 3 })
-            });
-
-            if (!res.ok) {
-                var err = await res.json().catch(function() { return {}; });
-                throw new Error(err.detail || 'Comparison failed');
-            }
-
-            var data = await res.json();
-
-            loadingSection.classList.remove('visible');
-            answerSection.classList.add('visible');
-
-            answerMeta.innerHTML = '<span class="badge badge-category">COMPARISON</span>';
-            if (data.risk_level) {
-                answerMeta.innerHTML += '<span class="badge badge-risk-' + data.risk_level + '">' + escHtml(data.risk_level) + ' risk</span>';
-            }
-            answerMeta.innerHTML += '<span class="badge badge-time">' + data.processing_time_ms + 'ms</span>';
-            answerMeta.innerHTML += '<span class="badge badge-jurisdiction">' + escHtml(selectedCompareJurisdictions.join(' vs ')) + '</span>';
-
-            rawAnswer = data.synthesis;
-            answerContent.innerHTML = renderMarkdown(data.synthesis);
-
-            // Combine sources from all jurisdictions
-            var allSources = [];
-            data.comparisons.forEach(function(c) {
-                c.sources.forEach(function(s) { allSources.push(s); });
-            });
-            lastSources = allSources;
-            renderSources(allSources);
-
-            answerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-        } catch (err) {
-            loadingSection.classList.remove('visible');
-            errorMsg.textContent = err.message || 'Comparison failed. Please try again.';
-            errorMsg.classList.add('visible');
-        } finally {
-            isQuerying = false;
-            searchBtn.disabled = false;
-        }
-    }
-
-    function renderSources(sources) {
-        sourcesTitle.textContent = 'Sources (' + sources.length + ')';
-        sourcesList.innerHTML = '';
-        var currentYear = new Date().getFullYear();
-        sources.forEach(function(s) {
-            var item = document.createElement('div');
-            item.className = 'source-item';
-            var staleWarning = '';
-            if (s.year && (currentYear - s.year) > 2) {
-                staleWarning = '<div class="source-stale"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg> Verify currency — source from ' + s.year + '</div>';
-            }
-            var prov = (s.provenance === 'synthetic_fallback')
-                ? '<span class="provenance-badge synthetic" title="Hand-authored summary text, not a verbatim gazette">Synthetic</span>'
-                : '<span class="provenance-badge official" title="Verbatim official regulatory document">Official</span>';
-            item.innerHTML =
-                '<div class="source-info">' +
-                    '<div class="source-title">' + escHtml(s.title) + prov + '</div>' +
-                    '<div class="source-meta">' + escHtml(s.body) + ' &middot; ' + escHtml(s.country) + ' &middot; ' + s.year + '</div>' +
-                    '<div class="source-snippet">' + escHtml(s.snippet) + '</div>' +
-                    staleWarning +
-                '</div>' +
-                '<div class="source-score">' + (s.relevance_score).toFixed(2) + '</div>';
-            sourcesList.appendChild(item);
-        });
-    }
-
-    // Grounding / faithfulness rendering
-    function showGrounding(g) {
-        if (!g || !g.total_claims) return;
-        var pct = Math.round(g.score * 100);
-        groundingBadge.style.display = 'inline-flex';
-        groundingBadge.className = 'grounding-badge ' + g.level;
-        var icon = g.level === 'high'
-            ? '<svg class="gb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
-            : '<svg class="gb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>';
-        groundingBadge.innerHTML = icon + ' Grounding ' + pct + '% &middot; ' + g.verified_claims + '/' + g.total_claims + ' claims verified';
-
-        claimList.innerHTML = '';
-        g.claims.forEach(function(c) {
-            var row = document.createElement('div');
-            row.className = 'claim-row';
-            var mark = c.verified
-                ? '<span class="claim-mark ok" title="Supported by a source">&#10003;</span>'
-                : '<span class="claim-mark no" title="Not supported by the retrieved sources">&#9888;</span>';
-            var support = '';
-            if (c.verified && c.supporting_span) {
-                support = '<div class="claim-support"><b>' + escHtml(c.source_title || 'Source') +
-                    '</b> &middot; sim ' + (c.similarity).toFixed(2) + '<br>&ldquo;' + escHtml(c.supporting_span) + '&rdquo;</div>';
-            }
-            row.innerHTML = '<div class="claim-head">' + mark + '<span class="claim-text">' + escHtml(c.claim) + '</span></div>' + support;
-            claimList.appendChild(row);
-        });
-    }
-
-    // RAG transparency / trace rendering
-    function renderTrace(trace) {
-        if (!trace) return;
-        tracePanel.classList.add('visible');
-        var terms = (trace.expansion_terms || []).map(function(t){ return '<span class="trace-tag">' + escHtml(t) + '</span>'; }).join('');
-        var meta = '<div class="trace-meta">' +
-            'Original query: <code>' + escHtml(trace.original_query || '') + '</code><br>' +
-            'Hybrid weights: <code>vector ' + (trace.weights ? trace.weights.vector : '?') + '</code> + <code>keyword ' + (trace.weights ? trace.weights.keyword : '?') + '</code> &rarr; cross-encoder rerank<br>' +
-            'Candidates fetched: <code>' + (trace.candidates_fetched || 0) + '</code> &middot; reranked: <code>' + (trace.reranked_count || 0) + '</code> &middot; final: <code>' + (trace.final_count || 0) + '</code>' +
-            (terms ? '<br>Query expansion: ' + terms : '') +
-            '</div>';
-        var rows = (trace.candidates || []).map(function(c) {
-            return '<tr class="' + (c.selected ? 'selected' : '') + '">' +
-                '<td>' + escHtml(c.source_title) + '</td>' +
-                '<td>' + escHtml(c.country) + '</td>' +
-                '<td class="num">' + (c.dense_score != null ? c.dense_score.toFixed(3) : '—') + '</td>' +
-                '<td class="num">' + (c.keyword_score != null ? c.keyword_score.toFixed(3) : '—') + '</td>' +
-                '<td class="num">' + (c.combined_score != null ? c.combined_score.toFixed(3) : '—') + '</td>' +
-                '<td class="num">' + (c.rerank_score != null ? c.rerank_score.toFixed(3) : '—') + '</td>' +
-                '</tr>';
-        }).join('');
-        traceBody.innerHTML = meta +
-            '<div class="grounding-table-wrap"><table class="trace-table">' +
-            '<thead><tr><th>Source</th><th>Country</th><th>Dense</th><th>Keyword</th><th>Combined</th><th>Rerank</th></tr></thead>' +
-            '<tbody>' + rows + '</tbody></table></div>';
-    }
-
-    // Quality scorecard modal
-    async function openQuality() {
-        qualityModal.classList.add('visible');
-        qualityContent.innerHTML = 'Loading…';
-        try {
-            var res = await fetch(API_BASE + '/api/eval/scorecard');
-            var data = await res.json();
-            if (data.status === 'unavailable' || data.status === 'error' || !data.summary) {
-                qualityContent.innerHTML = '<p style="color:var(--text-secondary)">No scorecard has been generated yet. Run <code>python scripts/evaluate.py</code> to produce one.</p>';
-                return;
-            }
-            var s = data.summary;
-            function tile(v, l) { return '<div class="metric-tile"><div class="mv">' + v + '</div><div class="ml">' + l + '</div></div>'; }
-            var tiles = tile(Math.round(s.recall_at_k*100)+'%', 'Recall@'+data.top_k) +
-                tile(s.mrr.toFixed(2), 'MRR') +
-                tile(Math.round(s.groundedness*100)+'%', 'Groundedness') +
-                tile(Math.round(s.fact_accuracy*100)+'%', 'Fact accuracy') +
-                (s.judge_quality != null ? tile(Math.round(s.judge_quality*100)+'%', 'Judge quality') : '');
-            document.getElementById('qualitySub').textContent =
-                data.num_questions + ' held-out questions · ' + data.model + ' · reranker: ' + (data.reranker_model || 'off');
-            qualityContent.innerHTML = '<div class="metric-grid">' + tiles + '</div>' +
-                '<p style="font-size:12px;color:var(--text-secondary)">Metrics: <b>Recall@k</b> and <b>MRR</b> measure whether the right regulatory document is retrieved; <b>Groundedness</b> is the share of answer claims verified against the sources; <b>Fact accuracy</b> checks expected facts appear; <b>Judge quality</b> is an LLM rating of the full answer.</p>';
-        } catch (e) {
-            qualityContent.innerHTML = '<p style="color:var(--error)">Could not load the scorecard.</p>';
-        }
-    }
-
-    // Wiring for 2.0 controls
-    xrayToggle.addEventListener('click', function() {
-        xrayEnabled = !xrayEnabled;
-        xrayToggle.classList.toggle('active', xrayEnabled);
-    });
-    groundingBadge.addEventListener('click', function() { groundingPanel.classList.toggle('open'); });
-    document.getElementById('groundingPanelHead').addEventListener('click', function() { groundingPanel.classList.remove('open'); });
-    qualityBtn.addEventListener('click', openQuality);
-    document.getElementById('qualityCloseBtn').addEventListener('click', function() { qualityModal.classList.remove('visible'); });
-    qualityModal.addEventListener('click', function(e) { if (e.target === qualityModal) qualityModal.classList.remove('visible'); });
-
-    function escHtml(str) { var d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
-
-    // Health polling
-    var backendConnected = false;
-
-    async function checkHealth() {
-        try {
-            var res = await fetch(API_BASE + '/health');
-            var data = await res.json();
-            if (data.status === 'ok') {
-                backendConnected = true;
-                initOverlay.classList.add('hidden');
-                connDot.style.background = 'var(--success)';
-                connectionStatus.title = 'Connected — ' + (data.documents_indexed || 0) + ' documents indexed';
-                document.getElementById('footerDocs').textContent = 'Documents: ' + (data.documents_indexed || 0);
-                document.getElementById('footerModel').textContent = 'Model: ' + (data.model || 'AI');
-                fatfWidget.classList.add('visible');
-                return true;
-            }
-        } catch {
-            connDot.style.background = 'var(--error)';
-            connectionStatus.title = 'Not connected to backend';
-        }
-        return false;
-    }
-
-    var healthAttempts = 0;
-    var maxHealthAttempts = 5;
-
-    async function pollHealth() {
-        healthAttempts++;
-        var ready = await checkHealth();
-        if (!ready) {
-            if (healthAttempts >= maxHealthAttempts) {
-                initOverlay.classList.add('hidden');
-                setInterval(checkHealth, 15000);
-            } else {
-                setTimeout(pollHealth, 3000);
-            }
-        }
-    }
-
-    // Init
-    loadHistory();
-    pollHealth();
+buildExamples(EXAMPLES);
+renderHistory();
+boot();
 })();
 </script>
 </body>
