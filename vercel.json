@@ -1,8 +1,7 @@
 {
   "outputDirectory": "frontend",
+  "buildCommand": "node scripts/write_frontend_config.mjs",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://api-lexaura.patrickaiafrica.com/api/:path*" },
-    { "source": "/health", "destination": "https://api-lexaura.patrickaiafrica.com/health" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

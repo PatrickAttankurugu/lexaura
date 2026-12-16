@@ -1,8 +1,10 @@
 """LLM provider abstraction.
 
-LEXAURA generates with Google Gemini. All LLM access goes through the
-``LLMProvider`` protocol, so the model can be swapped in this one file without
-touching the pipeline, the grounding layer or the evaluation harness.
+LEXAURA generates with Google Gemini by default, or with a local model served
+by Ollama (``LLM_PROVIDER=ollama``), which costs nothing and needs no key. All
+LLM access goes through the ``LLMProvider`` protocol, so the model can be
+swapped in this one file without touching the pipeline, the grounding layer or
+the evaluation harness.
 
 Failures are raised as :class:`LLMError` with a ``kind`` the API layer can act
 on. A rate limit, a timeout and a missing key need different responses, and
@@ -11,6 +13,7 @@ none of them should reach the user as a blank answer.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -177,22 +180,135 @@ class GeminiProvider:
             raise classify_llm_error(e) from e
 
 
+class OllamaProvider:
+    """A local model served by Ollama (https://ollama.com), over its HTTP API.
+
+    Free and private: nothing leaves the machine. On a laptop CPU a 4B model
+    takes tens of seconds per answer, so this suits evaluation runs and
+    offline demos more than a public site.
+    """
+
+    def __init__(self, model: str, base_url: str, max_tokens: int, temperature: float) -> None:
+        self.name = f"ollama/{model}"
+        self._model = model
+        self._url = base_url.rstrip("/") + "/api/chat"
+        self._max_tokens = max_tokens
+        self._temperature = temperature
+
+    def _body(self, system_prompt: str, user_prompt: str, stream: bool) -> dict:
+        return {
+            "model": self._model,
+            "stream": stream,
+            # Reasoning models would spend the output budget thinking; this task
+            # is extraction from supplied passages.
+            "think": False,
+            "options": {"temperature": self._temperature, "num_predict": self._max_tokens, "num_ctx": 8192},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+
+    @staticmethod
+    def _raise_for(response: Any) -> None:
+        if response.status_code >= 400:
+            detail = response.text[:300]
+            kind = "unavailable" if response.status_code >= 500 else "other"
+            raise LLMError(kind, f"Ollama returned {response.status_code}: {detail}")
+
+    def generate_result(self, system_prompt: str, user_prompt: str) -> LLMResult:
+        import httpx
+
+        try:
+            response = httpx.post(
+                self._url, json=self._body(system_prompt, user_prompt, False), timeout=settings.llm_timeout_s
+            )
+        except httpx.TimeoutException as e:
+            raise LLMError("timeout", f"Ollama timed out: {e}") from e
+        except httpx.HTTPError as e:
+            raise LLMError("unavailable", f"Ollama is not reachable at {self._url}: {e}") from e
+        self._raise_for(response)
+        data = response.json()
+        return LLMResult(
+            (data.get("message") or {}).get("content", ""),
+            data.get("prompt_eval_count"),
+            data.get("eval_count"),
+        )
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        return self.generate_result(system_prompt, user_prompt).text
+
+    def generate_stream(
+        self, system_prompt: str, user_prompt: str, usage: dict | None = None
+    ) -> Iterator[str]:
+        import httpx
+
+        try:
+            with httpx.stream(
+                "POST", self._url, json=self._body(system_prompt, user_prompt, True), timeout=settings.llm_timeout_s
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    self._raise_for(response)
+                for line in response.iter_lines():
+                    if not line.strip():
+                        continue
+                    data = json.loads(line)
+                    text = (data.get("message") or {}).get("content", "")
+                    if text:
+                        yield text
+                    if data.get("done") and usage is not None:
+                        usage["input_tokens"] = data.get("prompt_eval_count")
+                        usage["output_tokens"] = data.get("eval_count")
+        except LLMError:
+            raise
+        except httpx.TimeoutException as e:
+            raise LLMError("timeout", f"Ollama timed out: {e}") from e
+        except httpx.HTTPError as e:
+            raise LLMError("unavailable", f"Ollama is not reachable at {self._url}: {e}") from e
+
+
 _provider: LLMProvider | None = None
+
+
+def build_provider() -> LLMProvider:
+    """Construct the provider named by ``LLM_PROVIDER``."""
+    if settings.llm_provider == "ollama":
+        return OllamaProvider(
+            model=settings.ollama_model,
+            base_url=settings.ollama_base_url,
+            max_tokens=settings.max_tokens,
+            temperature=settings.temperature,
+        )
+    return GeminiProvider(
+        model=settings.llm_model,
+        max_tokens=settings.max_tokens,
+        temperature=settings.temperature,
+    )
 
 
 def get_provider() -> LLMProvider:
     """Return the configured LLM provider (singleton)."""
     global _provider
     if _provider is None:
-        logger.info("initializing_llm_provider", model=settings.llm_model)
-        _provider = GeminiProvider(
-            model=settings.llm_model,
-            max_tokens=settings.max_tokens,
-            temperature=settings.temperature,
-        )
+        _provider = build_provider()
+        logger.info("initializing_llm_provider", provider=settings.llm_provider, model=_provider.name)
     return _provider
 
 
+def active_model_name() -> str:
+    """The model name reported in responses, health and the scorecard."""
+    if settings.llm_provider == "ollama":
+        return f"ollama/{settings.ollama_model}"
+    return settings.llm_model
+
+
 def llm_configured() -> bool:
-    """True when an API key is present (the key is not validated here)."""
+    """True when the provider can be called: an API key for Gemini, always for Ollama.
+
+    The key and the Ollama server are not checked here; a failed call becomes
+    an extractive answer.
+    """
+    if settings.llm_provider == "ollama":
+        return True
     return bool(settings.google_api_key)

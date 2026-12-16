@@ -45,7 +45,7 @@ logger = get_logger("grounding")
 _HEADER_RE = re.compile(
     r"^\s*\**\s*(Direct Answer|Regulatory Requirements|Compliance Implications|Key References|"
     r"Overview|Comparison by Jurisdiction|Key Differences|Harmonization with FATF|"
-    r"Practical Recommendation|Relevant Passages)\s*\**\s*:?\s*$",
+    r"Practical Recommendation|Relevant Passages|Details)\s*\**\s*:?\s*$",
     re.IGNORECASE,
 )
 _REFERENCES_HEADER_RE = re.compile(r"^\s*\**\s*Key References\s*\**\s*:?\s*$", re.IGNORECASE)

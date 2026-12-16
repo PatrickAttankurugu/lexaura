@@ -32,7 +32,12 @@ class Settings(BaseSettings):
     max_question_length: int = 500
 
     # --- Models ---
+    # "gemini" (Google API, needs GOOGLE_API_KEY) or "ollama" (a local model
+    # served by Ollama: free, no key, slower on a CPU).
+    llm_provider: str = "gemini"
     llm_model: str = "gemini-2.5-flash"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3.5:4b"
     max_tokens: int = 2000
     temperature: float = 0.1
     llm_timeout_s: float = 45.0
@@ -62,6 +67,18 @@ class Settings(BaseSettings):
     # questions score 0.90 or more, out-of-scope ones 0.06 or less (with one
     # known exception), so 0.3 sits well inside the gap.
     abstain_threshold: float = 0.3
+
+    # --- Upload mode ---
+    # Visitors can upload their own documents into a private, in-memory session
+    # index. Nothing uploaded is written to disk, cached or shared between sessions.
+    uploads_enabled: bool = True
+    upload_max_file_bytes: int = 5 * 1024 * 1024
+    upload_max_files: int = 5
+    upload_max_pages: int = 300
+    upload_max_chunks: int = 2500
+    upload_max_sessions: int = 40
+    upload_session_ttl_s: int = 3600
+    rate_limit_upload: str = "10/minute"
 
     # --- Grounding ---
     # A claim is semantically supported when its best source similarity meets this.

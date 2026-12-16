@@ -1,6 +1,6 @@
 {
-  "description": "LEXAURA golden evaluation set. In-scope items carry the instruments expected in the top results (expected_source_keywords, matched against document titles) and facts expected in a supporting passage and in the answer (expected_facts). Out-of-scope items carry expected_behavior 'abstain': the corpus cannot answer them and the pipeline must decline.",
-  "version": "3.0",
+  "description": "LEXAURA golden evaluation set. Core items (no 'difficulty' key) are the 30 in-scope and 8 out-of-scope questions of version 3.0, unchanged so results stay comparable. Hard items (difficulty 'hard', added in 4.0) test multi-hop questions that need two instruments (expected_source_groups), negation and exception questions, paraphrases with little word overlap, and in-domain questions the corpus cannot answer (type 'unanswerable_in_domain', expected_behavior 'abstain'). expected_source_keywords are matched against document titles; expected_facts are copied verbatim from a passage. Each hard item carries an authoring_note saying how it was written and checked.",
+  "version": "4.0",
   "items": [
     {
       "id": "ng-kyc-01",
@@ -474,6 +474,409 @@
       "jurisdiction": "all",
       "category": "Out of scope",
       "expected_behavior": "abstain"
+    },
+    {
+      "id": "hard-mh-01",
+      "question": "How does the deadline for filing a suspicious transaction report under Ghana's Act 1044 compare with the deadline under Nigeria's Money Laundering (Prevention and Prohibition) Act 2022?",
+      "jurisdiction": "all",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Act 1044",
+        "Money Laundering (Prevention"
+      ],
+      "expected_source_groups": [
+        [
+          "Act 1044"
+        ],
+        [
+          "Money Laundering (Prevention"
+        ]
+      ],
+      "expected_facts": [
+        "twenty-four hours",
+        "24 hours"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: Act 1044 (STR within twenty-four hours of forming the suspicion) and MLPPA 2022 section on reports within 24 hours."
+    },
+    {
+      "id": "hard-mh-02",
+      "question": "For how long must records be kept under Ghana's Act 1044, and how long under Nigeria's Money Laundering (Prevention and Prohibition) Act 2022?",
+      "jurisdiction": "all",
+      "category": "AML",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Act 1044",
+        "Money Laundering (Prevention"
+      ],
+      "expected_source_groups": [
+        [
+          "Act 1044"
+        ],
+        [
+          "Money Laundering (Prevention"
+        ]
+      ],
+      "expected_facts": [
+        "five years"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: Act 1044 record keeping (not less than five years) and MLPPA 2022 register preserved for at least five years."
+    },
+    {
+      "id": "hard-mh-03",
+      "question": "How do the FATF Recommendations describe foreign politically exposed persons, and what approval does the CBN PEP guidance require before a Nigerian bank takes one on as a customer?",
+      "jurisdiction": "all",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "FATF 40",
+        "Politically Exposed"
+      ],
+      "expected_source_groups": [
+        [
+          "FATF 40"
+        ],
+        [
+          "Politically Exposed"
+        ]
+      ],
+      "expected_facts": [
+        "prominent public functions",
+        "senior management approval"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: FATF interpretive glossary on foreign PEPs and CBN PEP Guidance Notes section 6.3 on approval."
+    },
+    {
+      "id": "hard-mh-04",
+      "question": "What does POCAMLA require reporting institutions to monitor, and how effective did the 2022 ESAAMLG mutual evaluation find Kenya's money laundering investigations and prosecutions?",
+      "jurisdiction": "kenya",
+      "category": "AML",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "POCAMLA",
+        "ESAAMLG"
+      ],
+      "expected_source_groups": [
+        [
+          "POCAMLA"
+        ],
+        [
+          "ESAAMLG"
+        ]
+      ],
+      "expected_facts": [
+        "monitor on an ongoing basis",
+        "low level of effectiveness"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: POCAMLA section 44 and the ESAAMLG MER rating for Immediate Outcome 7."
+    },
+    {
+      "id": "hard-mh-05",
+      "question": "What maximum shareholding threshold does FATF guidance set for identifying beneficial owners of a company, and what do the FATF Recommendations say about anonymous accounts?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Beneficial Ownership",
+        "FATF 40"
+      ],
+      "expected_source_groups": [
+        [
+          "Beneficial Ownership"
+        ],
+        [
+          "FATF 40"
+        ]
+      ],
+      "expected_facts": [
+        "25%",
+        "anonymous accounts"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: FATF beneficial ownership guidance (threshold should not exceed 25%) and Recommendation 10."
+    },
+    {
+      "id": "hard-mh-06",
+      "question": "Compare the legal protection that Nigeria and Kenya give to institutions that report suspicious transactions in good faith.",
+      "jurisdiction": "all",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Money Laundering (Prevention",
+        "POCAMLA"
+      ],
+      "expected_source_groups": [
+        [
+          "Money Laundering (Prevention"
+        ],
+        [
+          "POCAMLA"
+        ]
+      ],
+      "expected_facts": [
+        "good faith"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: MLPPA 2022 immunity for duties carried out in good faith and POCAMLA section 19 immunity."
+    },
+    {
+      "id": "hard-mh-07",
+      "question": "What does section 29 of South Africa's FIC Act require, and what time limit does FIC Guidance Note 4B give for submitting that report?",
+      "jurisdiction": "south_africa",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Financial Intelligence Centre Act",
+        "FIC Act",
+        "Guidance Note 4B"
+      ],
+      "expected_source_groups": [
+        [
+          "Financial Intelligence Centre Act",
+          "FIC Act"
+        ],
+        [
+          "Guidance Note 4B"
+        ]
+      ],
+      "expected_facts": [
+        "15 (fifteen) days",
+        "as soon as possible"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: The FIC Act section 29 text and Guidance Note 4B paragraph 71 on regulation 24."
+    },
+    {
+      "id": "hard-mh-08",
+      "question": "What do Ghana's Act 1044 and the Bank of Ghana AML/CFT Guideline each require on how long records must be kept?",
+      "jurisdiction": "ghana",
+      "category": "AML",
+      "difficulty": "hard",
+      "type": "multi_hop",
+      "expected_source_keywords": [
+        "Act 1044",
+        "Bank of Ghana"
+      ],
+      "expected_source_groups": [
+        [
+          "Act 1044"
+        ],
+        [
+          "Bank of Ghana"
+        ]
+      ],
+      "expected_facts": [
+        "five years"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Needs a passage from each instrument group: Act 1044 record keeping and the Bank of Ghana guideline's record retention rule."
+    },
+    {
+      "id": "hard-neg-01",
+      "question": "When are simplified customer due diligence measures not acceptable under the FATF Recommendations?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "FATF 40"
+      ],
+      "expected_facts": [
+        "suspicion of money laundering or terrorist financing"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Interpretive note to Recommendation 10: simplified CDD is not acceptable whenever there is a suspicion."
+    },
+    {
+      "id": "hard-neg-02",
+      "question": "Are financial institutions ever allowed to keep anonymous accounts under FATF Recommendation 10?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "FATF 40"
+      ],
+      "expected_facts": [
+        "anonymous accounts",
+        "obviously fictitious names"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Recommendation 10 opening sentence."
+    },
+    {
+      "id": "hard-neg-03",
+      "question": "Can a Nigerian bank apply simplified CDD to low-risk customers without first getting CBN approval?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "CBN Customer Due Diligence"
+      ],
+      "expected_facts": [
+        "forwarded to the CBN for approval"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. CBN CDD Regulations 2023, Part II: simplified CDD measures are forwarded to the CBN for approval before implementation."
+    },
+    {
+      "id": "hard-neg-04",
+      "question": "In Nigeria, can a financial institution face civil or criminal proceedings for a report it made in good faith under the Money Laundering Act?",
+      "jurisdiction": "nigeria",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "Money Laundering (Prevention"
+      ],
+      "expected_facts": [
+        "good faith",
+        "civil or criminal liability"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. MLPPA 2022 immunity provision."
+    },
+    {
+      "id": "hard-neg-05",
+      "question": "Should a bank apply simplified due diligence to a customer only because the customer is financially excluded, according to FATF's risk-based approach guidance for banks?",
+      "jurisdiction": "international",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "Risk-Based Approach for the Banking"
+      ],
+      "expected_facts": [
+        "solely on the basis"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. FATF RBA guidance for banks: institutions should not apply simplified measures solely on that basis."
+    },
+    {
+      "id": "hard-neg-06",
+      "question": "Under Ghana's Act 1044, may an accountable institution tell its customer that a suspicious transaction report has been filed?",
+      "jurisdiction": "ghana",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "negation",
+      "expected_source_keywords": [
+        "Act 1044"
+      ],
+      "expected_facts": [
+        "except as required by law"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. Act 1044, subsection after the STR duty: shall not, except as required by law, disclose to customers."
+    },
+    {
+      "id": "hard-para-01",
+      "question": "If a Kenyan bank thinks a client is moving dirty money, what does the law require it to do?",
+      "jurisdiction": "kenya",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "paraphrase",
+      "expected_source_keywords": [
+        "POCAMLA"
+      ],
+      "expected_facts": [
+        "monitor on an ongoing basis",
+        "Financial Reporting Centre"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. POCAMLA section 44. The question shares almost no words with the passage, which tests the dense retriever."
+    },
+    {
+      "id": "hard-para-02",
+      "question": "Can a crypto exchange skip collecting sender and recipient details for small transfers?",
+      "jurisdiction": "international",
+      "category": "Digital Identity",
+      "difficulty": "hard",
+      "type": "paraphrase",
+      "expected_source_keywords": [
+        "Virtual Assets"
+      ],
+      "expected_facts": [
+        "USD/EUR 1 000",
+        "de minimis"
+      ],
+      "authoring_note": "Written on 16 Dec 2026 by reading the passage in the indexed corpus first, then writing the question. Each expected fact is copied verbatim from that passage and was confirmed present with a text search over all chunks. FATF VA/VASP guidance on the travel rule de minimis threshold. Written without the terms 'travel rule' or 'VASP'."
+    },
+    {
+      "id": "hard-oos-01",
+      "question": "What minimum paid-up capital must a virtual asset service provider hold to be licensed in Kenya?",
+      "jurisdiction": "kenya",
+      "category": "Digital Identity",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: paid-up capital near virtual asset, Virtual Asset Service Providers Act."
+    },
+    {
+      "id": "hard-oos-02",
+      "question": "What data localisation rules apply to storing customer KYC records in the cloud in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: data localisation, data localization."
+    },
+    {
+      "id": "hard-oos-03",
+      "question": "What is the deadline for reporting a cyber fraud incident to Ghana's Cyber Security Authority?",
+      "jurisdiction": "ghana",
+      "category": "Reporting",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: Cyber Security Authority."
+    },
+    {
+      "id": "hard-oos-04",
+      "question": "What KYC rules apply to buy now, pay later providers in Nigeria?",
+      "jurisdiction": "nigeria",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: buy now, pay later."
+    },
+    {
+      "id": "hard-oos-05",
+      "question": "What rate does Ghana's electronic transfer levy charge on mobile money transfers?",
+      "jurisdiction": "ghana",
+      "category": "Digital Identity",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: e-levy, electronic transfer levy."
+    },
+    {
+      "id": "hard-oos-06",
+      "question": "What customer due diligence must digital lending apps in Kenya perform before disbursing a loan?",
+      "jurisdiction": "kenya",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: digital lending, loan app."
+    },
+    {
+      "id": "hard-oos-07",
+      "question": "What is the minimum age to open a mobile money wallet in Ghana?",
+      "jurisdiction": "ghana",
+      "category": "KYC",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: minimum age, 18 years (one hit, in the South African FIC Act booklet only)."
+    },
+    {
+      "id": "hard-oos-08",
+      "question": "How are capital gains on crypto assets taxed in Kenya?",
+      "jurisdiction": "kenya",
+      "category": "Digital Identity",
+      "difficulty": "hard",
+      "type": "unanswerable_in_domain",
+      "expected_behavior": "abstain",
+      "authoring_note": "Written on 16 Dec 2026 as an in-domain question whose answer is not in the corpus. A text search over all 5,946 chunks for the terms listed found no passage that answers it. The relevance gate is expected to pass it, so abstaining is the generator's job. Searched for: capital gains."
     }
   ]
 }

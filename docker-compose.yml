@@ -18,6 +18,7 @@ services:
       # The free tier of gemini-2.5-flash allows about 20 requests a day, which a
       # public demo exhausts quickly. flash-lite has a higher free quota. When
       # the quota runs out the app answers extractively instead of failing.
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash-lite}
       - ADMIN_API_KEY=${ADMIN_API_KEY:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
@@ -26,6 +27,8 @@ services:
       - QDRANT_PORT=6333
       - TRUST_PROXY=true
       - ENVIRONMENT=production
+      # Upload mode keeps visitors' files in this container's memory only.
+      - UPLOADS_ENABLED=${UPLOADS_ENABLED:-true}
     depends_on:
       - qdrant
     restart: unless-stopped

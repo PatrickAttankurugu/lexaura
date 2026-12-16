@@ -1,33 +1,68 @@
 # LEXAURA evaluation scorecard
 
-Generated 2026-11-22. Corpus: 36 documents (23 official, 13 synthetic summaries), 5946 chunks.
+Generated 2026-12-16 by `python scripts/evaluate.py`. Golden set version 4.0. Corpus: 36 documents (23 official, 13 synthetic summaries), 5946 chunks.
 Embeddings `all-MiniLM-L6-v2`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`, top_k 5.
 
-## 1. Retrieval ablation
+## 1. Retrieval ablation, core set
 
-30 in-scope questions. No LLM involved, so this section is deterministic.
+30 answerable questions from the 3.0 set. No LLM involved, so this section is deterministic.
 
 | Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | MRR | Official share | Latency |
 |---|---|---|---|---|---|---|
-| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 74.7% | 137 ms |
-| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 76.0% | 5 ms |
-| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 74.7% | 142 ms |
-| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 71.3% | 1058 ms |
-| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% | 0.923 | 71.3% | 1238 ms |
+| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 74.7% | 313 ms |
+| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 76.0% | 10 ms |
+| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 74.7% | 278 ms |
+| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 71.3% | 2092 ms |
+| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% | 0.923 | 71.3% | 2651 ms |
 
 Bold is the production configuration. Doc hit: an expected instrument is in the top 5. Passage hit: a returned passage is from an expected instrument and contains an expected fact. MRR is over the first passage hit. With 30 questions, one question moves a rate by 3.3 points, so gaps of that size between configurations are within noise.
 
-## 2. Abstention
+## 1b. Retrieval ablation, hard set
 
-Relevance threshold 0.3 on the best reranked passage.
+16 answerable hard questions: multi-hop (two instruments needed), negation and exception questions, and paraphrases with little word overlap. All instruments@5: every instrument a multi-hop question needs is in the top 5.
+
+| Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | All instruments@5 (multi-hop) | MRR | Official share | Latency |
+|---|---|---|---|---|---|---|---|
+| Dense only | 68.8% | 100.0% | 31.2% | 87.5% | 0.193 | 92.5% | 420 ms |
+| BM25 only | 75.0% | 100.0% | 25.0% | 12.5% | 0.172 | 91.3% | 14 ms |
+| Hybrid (RRF) | 75.0% | 100.0% | 37.5% | 75.0% | 0.172 | 92.5% | 281 ms |
+| Dense + rerank | 75.0% | 100.0% | 31.2% | 75.0% | 0.250 | 87.5% | 2602 ms |
+| **Hybrid + rerank** | 62.5% | 100.0% | 37.5% | 75.0% | 0.255 | 91.3% | 2230 ms |
+
+Production configuration by question type:
+
+| Type | Questions | Passage hit@5 | MRR |
+|---|---|---|---|
+| multi_hop | 8 | 37.5% | 0.219 |
+| negation | 6 | 50.0% | 0.389 |
+| paraphrase | 2 | 0.0% | 0.000 |
+
+With 16 questions, one question moves a rate by 6.2 points, so gaps of that size between configurations are within noise.
+
+## 2. Abstention at the relevance gate
+
+Relevance threshold 0.3 on the best reranked passage. No LLM involved.
 
 | Question type | Count | Correct behaviour | Rate |
 |---|---|---|---|
-| In scope (should answer) | 30 | 30 answered | 100.0% |
+| Core, answerable (should pass) | 30 | 30 passed | 100.0% |
+| Hard, answerable (should pass) | 16 | 15 passed | 93.8% |
 | Out of scope (should decline) | 8 | 7 declined | 87.5% |
+| In-domain, not in corpus (decline expected from the generator) | 8 | 1 declined at the gate | 12.5% |
 
-Lowest in-scope score 0.905; highest out-of-scope score 0.918. The threshold was chosen on this same question set, so these rates are an upper bound on what to expect from unseen questions.
+Lowest core answerable score 0.905; highest out-of-scope score 0.918. The threshold was chosen on the core question set, so the core rates are an upper bound on what to expect from unseen questions.
+
+In-domain questions the corpus cannot answer are on topic, so the gate is not expected to catch most of them. Whether the generator then declines is measured in the generation section.
 
 ## 3. Generation
 
-Not run yet. This section needs LLM quota: `python scripts/evaluate.py --limit 15 --no-judge`.
+Not run yet: needs an LLM. No paid API call was made for this scorecard. Run it with `python scripts/evaluate.py --no-judge` (Gemini, needs `GOOGLE_API_KEY`) or `LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge` (a local model, free).
+
+Estimated cost of one full run: 53 LLM calls (questions the gate declines make none), about 81,690 input and 30,466 output tokens without the judge.
+
+| Model | Without judge | With judge |
+|---|---|---|
+| `gemini-2.5-flash` | USD 0.10 | USD 0.11 |
+| `gemini-2.5-flash-lite` | USD 0.02 | USD 0.02 |
+
+Tokens per answer are the means measured on the 6 answers recorded for the demo (1541 in, 575 out); the mean prompt for this golden set is 6679 characters. Prices are Google's paid-tier list prices published in 2025, in USD per million tokens. The free tier costs nothing but caps requests per day. A local Ollama model costs nothing.

@@ -27,8 +27,9 @@ from backend.generation.generator import (
     generate_follow_ups,
 )
 from backend.generation.grounding import verify_grounding
-from backend.generation.llm_provider import LLMError, classify_llm_error, llm_configured
-from backend.retrieval.retriever import RetrievalResult, aretrieve_full
+from backend.generation.llm_provider import LLMError, active_model_name, classify_llm_error, llm_configured
+from backend.generation.prompts import UPLOAD_SYSTEM_PROMPT
+from backend.retrieval.retriever import RetrievalResult, SearchIndex, aretrieve_full
 from backend.utils.logger import get_logger
 
 logger = get_logger("pipeline")
@@ -75,10 +76,10 @@ def describe_question(question: str) -> dict:
     }
 
 
-def abstention_payload(retrieval: RetrievalResult) -> dict:
+def abstention_payload(retrieval: RetrievalResult, scope: str = "corpus") -> dict:
     """The answer fields for a question the corpus cannot answer."""
     return {
-        "answer": build_abstention_answer(retrieval.top_score, settings.abstain_threshold),
+        "answer": build_abstention_answer(retrieval.top_score, settings.abstain_threshold, scope),
         "answer_mode": "abstained",
         "notice": "No sufficiently relevant passage was found, so no answer was generated.",
     }
@@ -113,15 +114,21 @@ async def answer_question(
     *,
     include_trace: bool = False,
     include_full_context: bool = False,
+    index: SearchIndex | None = None,
 ) -> dict:
     """Run the whole pipeline and return a ``QueryResponse``-shaped dict.
 
     Never raises for an LLM failure: the answer degrades to an extractive one.
     Returns ``sources == []`` only when the corpus holds nothing at all for the
     filter, which the API layer turns into a 404.
+
+    ``index`` is None for the regulatory corpus. Upload mode passes the
+    visitor's session index; the stages are identical, only the prompt and the
+    abstention wording change.
     """
     start = time.perf_counter()
-    retrieval = await aretrieve_full(question, jurisdiction, top_k, with_trace=include_trace)
+    scope = "corpus" if index is None else "upload"
+    retrieval = await aretrieve_full(question, jurisdiction, top_k, with_trace=include_trace, index=index)
     sources = retrieval.sources
     timings = dict(retrieval.timings_ms)
     result: dict = {
@@ -139,17 +146,18 @@ async def answer_question(
         return result
 
     if retrieval.abstain:
-        result.update(abstention_payload(retrieval))
+        result.update(abstention_payload(retrieval, scope))
         result.update(UNVERIFIED, follow_up_questions=[])
     else:
         t0 = time.perf_counter()
         try:
             if not llm_configured():
                 raise LLMError("auth", "GOOGLE_API_KEY is not set.")
-            generated = await generate_answer(question, sources, jurisdiction)
+            system_prompt = UPLOAD_SYSTEM_PROMPT if index is not None else None
+            generated = await generate_answer(question, sources, jurisdiction, system_prompt)
             result.update(answer=generated.text, answer_mode="generated")
             result["usage"] = {
-                "model": settings.llm_model,
+                "model": active_model_name(),
                 "input_tokens": generated.input_tokens,
                 "output_tokens": generated.output_tokens,
             }

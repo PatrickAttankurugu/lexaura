@@ -155,7 +155,15 @@ a{color:var(--gold)}
 .rel-bar{width:70px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
 .rel-bar i{display:block;height:100%;background:var(--blue)}
 .tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;vertical-align:1px}
-.tag.official{background:var(--ok-dim);color:var(--ok)}.tag.synthetic{background:var(--warn-dim);color:var(--warn)}
+.tag.official{background:var(--ok-dim);color:var(--ok)}.tag.synthetic{background:var(--warn-dim);color:var(--warn)}.tag.upload{background:var(--blue-dim);color:var(--blue)}
+.docs{max-width:720px;margin:14px auto 0;text-align:left}
+.drop{display:block;border:1px dashed var(--line2);border-radius:10px;padding:14px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--gold);color:var(--text)}
+.drop input{display:none}
+.doclist{margin-top:10px;font-size:13px;color:var(--muted)}
+.doclist div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.doclist b{color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.docs-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--faint)}
 
 .claim{padding:12px 16px;border-top:1px solid var(--line)}
 .claim:first-child{border-top:0}
@@ -259,6 +267,7 @@ td .mini i{display:block;height:100%;background:var(--gold)}
     <div class="seg" role="tablist" aria-label="Mode">
       <button role="tab" id="modeAsk" aria-selected="true">Ask</button>
       <button role="tab" id="modeCompare" aria-selected="false">Compare jurisdictions</button>
+      <button role="tab" id="modeDocs" aria-selected="false">Your documents</button>
     </div>
 
     <form class="search" id="searchForm" role="search">
@@ -284,6 +293,15 @@ td .mini i{display:block;height:100%;background:var(--gold)}
       <button class="chip blue" data-c="kenya" aria-pressed="false">Kenya</button>
       <button class="chip blue" data-c="south_africa" aria-pressed="false">South Africa</button>
       <button class="chip blue" data-c="international" aria-pressed="false">FATF</button>
+    </div>
+
+    <div class="docs hidden" id="docsControls" aria-label="Your documents">
+      <label class="drop" id="drop">
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" multiple>
+        <span id="dropText">Upload PDF, Word or text files to ask questions about them</span>
+      </label>
+      <div class="doclist" id="docList"></div>
+      <div class="docs-foot"><span id="docsLimits">Up to 5 files, 5 MB each. Kept in memory for one hour, never saved to disk or shared.</span><button class="btn small hidden" id="clearDocs">Remove all</button></div>
     </div>
 
     <div class="examples" id="examples" aria-label="Example questions"></div>
@@ -385,6 +403,7 @@ td .mini i{display:block;height:100%;background:var(--gold)}
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
 (function () {
 'use strict';
@@ -406,7 +425,7 @@ var STAGES = [
   ['generate_ms', 'Generate', '#2fbf8a'], ['verify_ms', 'Claim check', '#f0a63a']
 ];
 
-var state = { mode: 'ask', j: 'all', busy: false, abort: null, demo: null, online: false,
+var state = { mode: 'ask', j: 'all', busy: false, abort: null, demo: null, online: false, sid: null, docs: [], uploading: false,
   question: '', answer: '', sources: [], grounding: null, done: null, lastRun: null };
 
 /* ---------- helpers ---------- */
@@ -509,13 +528,15 @@ function renderSources(sources, unused) {
   $('sourcesTitle').textContent = (unused ? 'Closest passages, not used' : 'Sources') + ' (' + state.sources.length + ')';
   $('sources').innerHTML = state.sources.map(function (s, i) {
     var official = s.provenance !== 'synthetic_fallback';
-    var meta = [s.body, s.country, s.year].concat(locator(s) ? [locator(s)] : []).map(h).join(' · ');
+    var tag = s.provenance === 'user_upload' ? ['upload', 'Your document', 'A passage from a document you uploaded']
+      : official ? ['official', 'Official', 'Text taken from the official instrument']
+      : ['synthetic', 'Synthetic', 'A hand-written summary, not official text. Confirm in the official source.'];
+    var metaParts = s.provenance === 'user_upload' ? [] : [s.body, s.country, s.year];
+    var meta = metaParts.concat(locator(s) ? [locator(s)] : []).map(h).join(' · ');
     var rel = Math.max(0, Math.min(1, s.relevance_score || 0));
     return '<div class="source' + (unused ? ' unused' : '') + '" id="src-' + (i + 1) + '">' +
       '<div class="num">' + (i + 1) + '</div><div>' +
-      '<div class="source-title">' + h(s.title) + '<span class="tag ' + (official ? 'official' : 'synthetic') + '" title="' +
-        (official ? 'Text taken from the official instrument' : 'A hand-written summary, not official text. Confirm in the official source.') + '">' +
-        (official ? 'Official' : 'Synthetic') + '</span></div>' +
+      '<div class="source-title">' + h(s.title) + '<span class="tag ' + tag[0] + '" title="' + tag[2] + '">' + tag[1] + '</span></div>' +
       '<div class="source-meta">' + meta + '</div>' +
       '<div class="source-snip">' + h(s.snippet) + (s.snippet && s.snippet.length >= 300 ? ' ...' : '') + '</div>' +
       '<div class="source-foot"><span class="rel" title="Cross-encoder relevance to the question">Relevance <span class="rel-bar"><i style="width:' + Math.round(rel * 100) + '%"></i></span><b style="font-family:var(--mono);font-weight:500;color:var(--text)">' + rel.toFixed(2) + '</b></span>' +
@@ -609,9 +630,9 @@ function renderFollowups(list) {
 function onSources(d) {
   var base = [];
   if (state.mode === 'compare') base.push(badge('Comparison', 'gold'));
-  else if (d.category) base.push(badge(d.category, 'gold'));
-  if (d.risk_level) base.push(badge(d.risk_level + ' risk', d.risk_level === 'low' ? 'ok' : d.risk_level === 'medium' ? 'warn' : 'bad'));
-  base.push(badge(state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(' / ') : J_LABEL[state.j], 'blue'));
+  else if (d.category && state.mode !== 'docs') base.push(badge(d.category, 'gold'));
+  if (d.risk_level && state.mode !== 'docs') base.push(badge(d.risk_level + ' risk', d.risk_level === 'low' ? 'ok' : d.risk_level === 'medium' ? 'warn' : 'bad'));
+  base.push(badge(state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(' / ') : state.mode === 'docs' ? 'Your documents' : J_LABEL[state.j], 'blue'));
   state.metaBase = base; state.followups = d.follow_up_questions; state.trace = d.trace;
   state.liveText = 'Writing the answer';
   renderSources(d.sources, false);
@@ -637,7 +658,7 @@ function onDone(d) {
   renderAnswerNow();
   renderGrounding(d.grounding, d.confidence, d.citations);
   renderPipeline(d.timings_ms, d.usage, state.trace);
-  if (d.answer_mode !== 'abstained') renderFollowups(state.followups);
+  if (d.answer_mode !== 'abstained' && state.mode !== 'docs') renderFollowups(state.followups);
   show($('actions'), true);
 }
 function renderAnswerNow() { show($('skeleton'), false); show($('answer'), true); $('answer').innerHTML = markdown(state.answer); }
@@ -671,11 +692,13 @@ async function run() {
   state.compareList = compareSelection();
   if (state.mode === 'compare' && state.compareList.length < 2) { banner('warn', 'Pick at least two jurisdictions to compare.'); return; }
   state.lastRun = { q: question, mode: state.mode, j: state.j, c: state.compareList };
+  if (state.mode === 'docs' && !state.docs.length) { banner('warn', 'Upload a document first, then ask about it.'); return; }
   banner(null); resetResult(); state.metaBase = []; setBusy(true); setMeta();
-  remember(state.lastRun); syncUrl();
+  if (state.mode !== 'docs') { remember(state.lastRun); syncUrl(); }
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
-    if (state.demo) await runRecorded(question);
+    if (state.mode === 'docs') await runDocs(question);
+    else if (state.demo) await runRecorded(question);
     else if (state.mode === 'compare') await runCompare(question);
     else await runStream(question);
   } catch (err) {
@@ -728,6 +751,70 @@ async function runCompare(topic) {
   var d = await res.json();
   presentCompare(d);
 }
+/* ---------- upload mode ---------- */
+async function apiFetch(path, opts) {
+  var res = await fetch(API + path, opts || {});
+  if (!res.ok && res.status !== 404) {
+    var detail = await res.json().catch(function () { return {}; });
+    throw new Error(typeof detail.detail === 'string' ? detail.detail : 'The request failed (' + res.status + ').');
+  }
+  return res;
+}
+async function ensureSession() {
+  if (!state.sid) { try { state.sid = sessionStorage.getItem('lexaura_sid'); } catch (e) {} }
+  if (state.sid) {
+    var res = await apiFetch('/api/sessions/' + encodeURIComponent(state.sid));
+    if (res.ok) { var d = await res.json(); state.docs = d.documents; renderDocs(); return state.sid; }
+  }
+  var created = await apiFetch('/api/sessions', { method: 'POST' });
+  if (!created.ok) throw new Error('Upload mode is not available on this server.');
+  var body = await created.json();
+  state.sid = body.session_id; state.docs = [];
+  try { sessionStorage.setItem('lexaura_sid', state.sid); } catch (e) {}
+  return state.sid;
+}
+function renderDocs() {
+  $('docList').innerHTML = state.docs.map(function (d) {
+    return '<div><b title="' + h(d.filename) + '">' + h(d.filename) + '</b><span>' + (d.pages ? d.pages + ' pages, ' : '') + d.chunks + ' passages</span></div>';
+  }).join('');
+  show($('clearDocs'), state.docs.length > 0);
+  $('dropText').textContent = state.uploading ? 'Reading and indexing' : state.docs.length ? 'Add another file' : 'Upload PDF, Word or text files to ask questions about them';
+}
+async function uploadFiles(files) {
+  if (state.demo) { banner('warn', 'Upload mode needs the live backend, which is offline right now.'); return; }
+  banner(null);
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    if (f.size > 5 * 1024 * 1024) { banner('err', h(f.name) + ' is larger than 5 MB.'); continue; }
+    state.uploading = true; renderDocs();
+    try {
+      var sid = await ensureSession();
+      var res = await fetch(API + '/api/sessions/' + encodeURIComponent(sid) + '/documents?filename=' + encodeURIComponent(f.name),
+        { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+      var d = await res.json().catch(function () { return {}; });
+      if (res.status === 404) { state.sid = null; try { sessionStorage.removeItem('lexaura_sid'); } catch (e) {} throw new Error('The session expired. Please upload the file again.'); }
+      if (!res.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'The upload failed (' + res.status + ').');
+      state.docs = d.documents;
+    } catch (err) {
+      banner('err', h(f.name) + ': ' + h((err && err.message) || 'The upload failed.'));
+    } finally { state.uploading = false; renderDocs(); }
+  }
+}
+async function clearDocs() {
+  if (state.sid) { try { await fetch(API + '/api/sessions/' + encodeURIComponent(state.sid), { method: 'DELETE' }); } catch (e) {} }
+  state.sid = null; state.docs = [];
+  try { sessionStorage.removeItem('lexaura_sid'); } catch (e) {}
+  renderDocs();
+}
+async function runDocs(question) {
+  if (state.demo) throw new Error('Upload mode needs the live backend, which is offline right now.');
+  var res = await post('/api/sessions/' + encodeURIComponent(state.sid) + '/query', { question: question, top_k: 5, include_trace: true });
+  var d = await res.json();
+  onSources({ sources: d.sources, follow_up_questions: [], trace: d.trace });
+  if (d.answer_mode !== 'generated') onNotice({ answer_mode: d.answer_mode, message: d.notice });
+  state.answer = d.answer;
+  onDone(d);
+}
 function presentCompare(d) {
   onSources({ sources: d.sources, risk_level: d.risk_level, follow_up_questions: [], trace: null });
   state.answer = d.synthesis;
@@ -769,9 +856,11 @@ function setMode(mode) {
   state.mode = mode;
   $('modeAsk').setAttribute('aria-selected', mode === 'ask');
   $('modeCompare').setAttribute('aria-selected', mode === 'compare');
-  show($('askControls'), mode === 'ask'); show($('compareControls'), mode === 'compare');
+  $('modeDocs').setAttribute('aria-selected', mode === 'docs');
+  show($('askControls'), mode === 'ask'); show($('compareControls'), mode === 'compare'); show($('docsControls'), mode === 'docs');
   show($('examples'), mode === 'ask');
-  $('q').placeholder = mode === 'ask' ? 'What enhanced due diligence applies to PEPs in Nigeria?' : 'A topic, for example: suspicious transaction reporting';
+  $('q').placeholder = mode === 'ask' ? 'What enhanced due diligence applies to PEPs in Nigeria?' : mode === 'compare' ? 'A topic, for example: suspicious transaction reporting' : 'A question about the documents you uploaded';
+  if (mode === 'docs' && !state.docs.length && !state.demo && state.online) ensureSession().catch(function () {});
 }
 function syncChips() {
   document.querySelectorAll('[data-j]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.j === state.j); });
@@ -885,10 +974,19 @@ async function loadEval() {
           '<span class="mini"><i style="width:' + Math.round(row.passage_hit_at_k * 100) + '%"></i></span></td><td class="n">' + row.mrr.toFixed(3) + '</td><td class="n">' + row.mean_latency_ms + ' ms</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p><b>Doc hit</b>: an expected instrument is in the top ' + k + '. <b>Passage hit</b>: a returned passage is from an expected instrument and contains an expected fact, which is the stricter test. <b>MRR</b> is over the first passage hit.</p>';
+    var rh = s.retrieval_hard;
+    if (rh) {
+      html += '<h3>Hard questions</h3><p>' + rh.num_questions + ' harder questions: multi-hop (two instruments needed), negation and exception, and paraphrases. Production configuration by type:</p>' +
+        '<div class="scroll-x"><table><thead><tr><th>Type</th><th class="n">Questions</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th></tr></thead><tbody>' +
+        Object.keys(rh.by_type).map(function (t) { var v = rh.by_type[t]; return '<tr><td>' + h(t.replace('_', ' ')) + '</td><td class="n">' + v.questions + '</td><td class="n">' + pct(v.passage_hit_at_k) + '</td><td class="n">' + v.mrr.toFixed(3) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>';
+    }
     html += '<h3>Abstention</h3><p>The system should answer what the corpus covers and decline what it does not. Threshold <code>' + a.threshold + '</code> on the best reranked passage.</p>' +
       '<div class="scroll-x"><table><thead><tr><th>Question type</th><th class="n">Questions</th><th class="n">Correct</th><th class="n">Rate</th></tr></thead><tbody>' +
       '<tr><td>In scope, should answer</td><td class="n">' + a.in_scope_questions + '</td><td class="n">' + a.in_scope_answered + '</td><td class="n">' + pct(a.in_scope_answer_rate) + '</td></tr>' +
-      '<tr><td>Out of scope, should decline</td><td class="n">' + a.out_of_scope_questions + '</td><td class="n">' + a.out_of_scope_declined + '</td><td class="n">' + pct(a.out_of_scope_decline_rate) + '</td></tr></tbody></table></div><p>' + h(a.note) + '</p>';
+      '<tr><td>Out of scope, should decline</td><td class="n">' + a.out_of_scope_questions + '</td><td class="n">' + a.out_of_scope_declined + '</td><td class="n">' + pct(a.out_of_scope_decline_rate) + '</td></tr>' +
+      (a.in_domain_unanswerable && a.in_domain_unanswerable.questions ? '<tr><td>On topic but not in the corpus (declined at the gate)</td><td class="n">' + a.in_domain_unanswerable.questions + '</td><td class="n">' + a.in_domain_unanswerable.declined_by_gate + '</td><td class="n">' + pct(a.in_domain_unanswerable.declined_by_gate / a.in_domain_unanswerable.questions) + '</td></tr>' : '') +
+      '</tbody></table></div><p>' + h(a.note) + '</p>';
     html += '<h3>Generation</h3>';
     if (g && g.num_questions) {
       html += '<p>' + g.num_questions + ' questions answered by <code>' + h(g.model) + '</code> on ' + g.generated_at.slice(0, 10) + (g.stopped_early ? '. The run stopped early: ' + h(g.stopped_early) : '') + '.</p>' +
@@ -900,7 +998,7 @@ async function loadEval() {
         '<tr><td>Fact accuracy: expected facts present in the answer</td><td class="n">' + pct(g.fact_accuracy) + '</td></tr>' +
         (g.judge_quality != null ? '<tr><td>LLM judge quality</td><td class="n">' + pct(g.judge_quality) + '</td></tr>' : '') + '</tbody></table></div>';
     } else {
-      html += '<p>Not run yet. This section needs language model quota, and the free tier allows about 20 calls a day. The retrieval and abstention sections above cover the full question set without it.</p>';
+      html += '<p>Not run yet: it needs a language model. The harness is ready to run with one command, on Gemini or on a free local model. The retrieval and abstention sections above cover the full question set without one.</p>';
     }
     body.innerHTML = html;
   } catch (e) { body.innerHTML = '<p>The scorecard is not available right now.</p>'; }
@@ -980,6 +1078,12 @@ $('searchForm').addEventListener('submit', function (e) {
 });
 $('modeAsk').addEventListener('click', function () { setMode('ask'); });
 $('modeCompare').addEventListener('click', function () { setMode('compare'); });
+$('modeDocs').addEventListener('click', function () { setMode('docs'); });
+$('fileInput').addEventListener('change', function (e) { var files = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; uploadFiles(files); });
+$('drop').addEventListener('dragover', function (e) { e.preventDefault(); $('drop').classList.add('over'); });
+$('drop').addEventListener('dragleave', function () { $('drop').classList.remove('over'); });
+$('drop').addEventListener('drop', function (e) { e.preventDefault(); $('drop').classList.remove('over'); uploadFiles(Array.prototype.slice.call(e.dataTransfer.files || [])); });
+$('clearDocs').addEventListener('click', function () { clearDocs(); });
 document.querySelectorAll('[data-j]').forEach(function (b) { b.addEventListener('click', function () { state.j = b.dataset.j; syncChips(); }); });
 document.querySelectorAll('[data-c]').forEach(function (b) {
   b.addEventListener('click', function () {

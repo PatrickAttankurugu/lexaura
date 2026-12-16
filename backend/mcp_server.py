@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from fastmcp import FastMCP  # noqa: E402
 
 from backend.config import settings  # noqa: E402
+from backend.generation.llm_provider import active_model_name  # noqa: E402
 from backend.pipeline import answer_question  # noqa: E402
 from backend.retrieval.retriever import VALID_JURISDICTIONS, retrieve  # noqa: E402
 from backend.retrieval.vector_store import get_corpus_stats  # noqa: E402
@@ -141,7 +142,7 @@ def health_check() -> str:
         return (
             f"Status: OK\n"
             f"Corpus: {stats['documents']} documents, {stats['chunks']} chunks\n"
-            f"LLM: {settings.llm_model}\n"
+            f"LLM: {active_model_name()}\n"
             f"Retrieval: {settings.retrieval_mode}, reranker "
             f"{settings.reranker_model if settings.rerank_enabled else 'off'}\n"
             f"Embedding model: {settings.embedding_model}"

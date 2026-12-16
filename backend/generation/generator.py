@@ -248,11 +248,11 @@ def build_prompt(question: str, sources: list[dict], jurisdiction: str) -> str:
 
 
 async def generate_answer(
-    question: str, sources: list[dict], jurisdiction: str = "all"
+    question: str, sources: list[dict], jurisdiction: str = "all", system_prompt: str | None = None
 ) -> LLMResult:
     """Generate a complete answer. Raises LLMError on failure."""
     prompt = build_prompt(question, sources, jurisdiction)
-    return await asyncio.to_thread(get_provider().generate_result, SYSTEM_PROMPT, prompt)
+    return await asyncio.to_thread(get_provider().generate_result, system_prompt or SYSTEM_PROMPT, prompt)
 
 
 async def generate_answer_stream(
@@ -362,13 +362,21 @@ def build_extractive_answer(question: str, sources: list[dict], reason: str) -> 
     return "\n".join(lines)
 
 
-def build_abstention_answer(top_score: float | None, threshold: float) -> str:
+def build_abstention_answer(top_score: float | None, threshold: float, scope: str = "corpus") -> str:
     """The answer given when retrieval found nothing relevant enough to use."""
     detail = ""
     if top_score is not None:
         detail = (
             f" The closest passage scored {top_score:.3f} for relevance, below the "
             f"{threshold:.2f} needed to answer."
+        )
+    if scope == "upload":
+        return (
+            "**Direct Answer**\n"
+            "LEXAURA did not find passages in your uploaded documents that address this question, so "
+            "it is not answering." + detail + "\n\n"
+            "Try rephrasing the question with terms the documents use, or upload the document that "
+            "covers it."
         )
     return (
         "**Direct Answer**\n"

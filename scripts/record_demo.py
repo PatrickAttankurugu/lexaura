@@ -23,7 +23,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT))
 
 from backend import __version__  # noqa: E402
-from backend.config import settings  # noqa: E402
+from backend.generation.llm_provider import active_model_name  # noqa: E402
 from backend.utils.logger import get_logger, setup_logging  # noqa: E402
 
 logger = get_logger("record_demo")
@@ -68,7 +68,7 @@ async def _record_compare(topic: str, jurisdictions: list[str]) -> dict | None:
             "citations": verification["citations"],
             "risk_level": classify_risk(topic),
             "processing_time_ms": 0,
-            "usage": {"model": settings.llm_model, "input_tokens": generated.input_tokens, "output_tokens": generated.output_tokens},
+            "usage": {"model": active_model_name(), "input_tokens": generated.input_tokens, "output_tokens": generated.output_tokens},
         },
     }
 
@@ -99,7 +99,7 @@ async def main() -> None:
         "health": {
             "documents_indexed": corpus["documents"],
             "chunks_indexed": corpus["chunks"],
-            "model": settings.llm_model,
+            "model": active_model_name(),
             "version": __version__,
         },
         "corpus": corpus,

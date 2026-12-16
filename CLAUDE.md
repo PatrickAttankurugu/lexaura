@@ -21,9 +21,12 @@ backend/
   retrieval/           bm25 (lexical index), retriever (dense + BM25 -> RRF -> rerank -> abstain),
                        reranker (cross-encoder), vector_store (Qdrant, embedded or server)
   generation/          prompts, llm_provider (Gemini, typed errors), generator, citations, grounding
+  uploads/             parsing (PDF, DOCX, text validation and extraction) and session (in-memory
+                       per-visitor index implementing the retriever's SearchIndex protocol)
   data/                regulatory_sources.py (official documents), fallback_content.py (synthetic
                        summaries), pdfs/ (local copies of documents that block downloads)
 frontend/index.html    The whole UI: one file, no build step, no dependencies
+frontend/config.js     Optional API base URL (empty = same origin); written on Vercel builds
 frontend/demo-data.json  Recorded real answers, replayed when no backend is reachable
 eval/                  golden_set.json, scorecard.json, SCORECARD.md
 scripts/               ingest.py, evaluate.py, record_demo.py, deploy.sh
@@ -43,7 +46,8 @@ uvicorn backend.main:app --port 8000
 
 pytest                                   # fast: models are faked in tests/conftest.py
 ruff check backend scripts tests
-python scripts/evaluate.py --retrieval-only   # ablation + abstention, no LLM calls
+python scripts/evaluate.py --estimate-cost    # ablation + abstention + cost estimate, no LLM calls
+LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge   # generation eval on a free local model
 python scripts/record_demo.py                 # refresh frontend/demo-data.json (7 LLM calls)
 ```
 
@@ -69,15 +73,22 @@ Embedded Qdrant allows one process at a time on `.qdrant_local`. Stop the server
 
 ## LLM
 
-Google Gemini through `backend/generation/llm_provider.py`. The only secret is `GOOGLE_API_KEY`.
+Google Gemini (`LLM_PROVIDER=gemini`, the default) or a local Ollama model (`LLM_PROVIDER=ollama`)
+through `backend/generation/llm_provider.py`. The only secret is `GOOGLE_API_KEY`.
 The free tier of `gemini-2.5-flash` allows about 20 requests a day, so budget LLM calls: the
 retrieval evaluation and the test suite use none.
 
 ## Deploy
 
 Push to GitHub, then pull on the server and run `scripts/deploy.sh`. Never copy files to a server.
-`vercel.json` serves `frontend/` as a static site and proxies `/api` to the backend host; when that
-host is down the site falls back to the recorded demo.
+Full steps: `deploy/README.md`. `vercel.json` serves `frontend/` as a static site; the build writes
+`LEXAURA_API_BASE` into `frontend/config.js`. Never hardcode a backend host (patrickaiafrica.com has
+lapsed). When no backend answers, the site falls back to the recorded demo.
+
+## Upload mode
+
+`/api/sessions` endpoints. Files stay in process memory, are never cached or written to disk, and
+go through the same `retrieve_full` and `answer_question` as the corpus (rule 1 still holds).
 
 ## Writing
 

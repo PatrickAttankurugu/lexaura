@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import time
 import uuid
 from collections import OrderedDict
@@ -26,7 +27,7 @@ from slowapi.errors import RateLimitExceeded
 from backend import __version__
 from backend.config import settings
 from backend.generation.generator import classify_risk, generate_answer_stream, generate_comparison
-from backend.generation.llm_provider import LLMError, classify_llm_error, llm_configured
+from backend.generation.llm_provider import LLMError, active_model_name, classify_llm_error, llm_configured
 from backend.ingestion.pipeline import needs_ingestion, run_ingestion
 from backend.models import (
     CompareRequest,
@@ -35,6 +36,8 @@ from backend.models import (
     HealthResponse,
     QueryRequest,
     QueryResponse,
+    SessionQueryRequest,
+    SessionResponse,
 )
 from backend.pipeline import (
     UNVERIFIED,
@@ -52,6 +55,9 @@ from backend.retrieval.vector_store import (
     get_qdrant_client,
     vector_store_mode,
 )
+from backend.uploads.parsing import UploadError
+from backend.uploads.session import SessionIndex
+from backend.uploads.session import store as upload_store
 from backend.utils.logger import get_logger, setup_logging
 
 logger = get_logger("main")
@@ -81,7 +87,7 @@ _cache_lock = asyncio.Lock()
 
 
 def _cache_key(question: str, jurisdiction: str, top_k: int) -> str:
-    raw = f"{' '.join(question.lower().split())}|{jurisdiction}|{top_k}|{settings.llm_model}"
+    raw = f"{' '.join(question.lower().split())}|{jurisdiction}|{top_k}|{active_model_name()}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -201,7 +207,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins or ["*"],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-API-Key"],
     expose_headers=["X-Request-ID"],
 )
@@ -291,6 +297,15 @@ async def serve_frontend():
     return {"message": "LEXAURA API is running. Frontend not found."}
 
 
+@app.get("/config.js", include_in_schema=False)
+async def serve_frontend_config():
+    """The frontend's optional API-base override. Served same-origin it is empty."""
+    path = frontend_dir / "config.js"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="No frontend config.")
+    return FileResponse(str(path), media_type="application/javascript")
+
+
 @app.get("/demo-data.json", include_in_schema=False)
 async def serve_demo_data():
     path = frontend_dir / "demo-data.json"
@@ -322,7 +337,7 @@ async def health_check():
         status=status,
         documents_indexed=documents,
         chunks_indexed=chunks,
-        model=settings.llm_model,
+        model=active_model_name(),
         llm_configured=llm_configured(),
         vector_db="qdrant",
         vector_db_mode=vector_store_mode(),
@@ -330,6 +345,7 @@ async def health_check():
         version=__version__,
         ingestion_error=ingestion_status["error"],
         pipeline=_pipeline_info(),
+        uploads_enabled=settings.uploads_enabled,
     )
 
 
@@ -428,7 +444,7 @@ async def query_stream(body: QueryRequest, request: Request):
                         first_token_ms = int((time.perf_counter() - t0) * 1000)
                     answer += token
                     yield _sse({"type": "token", "token": token})
-                result["usage"] = {"model": settings.llm_model, **usage}
+                result["usage"] = {"model": active_model_name(), **usage}
             except Exception as e:  # noqa: BLE001 - reported to the client below
                 error = classify_llm_error(e)
                 logger.warning("stream_generation_failed", kind=error.kind, error=str(error)[:200])
@@ -520,7 +536,7 @@ async def compare_jurisdictions(body: CompareRequest, request: Request):
         citations=verification["citations"],
         processing_time_ms=int((time.perf_counter() - start) * 1000),
         risk_level=classify_risk(body.topic),
-        usage={"model": settings.llm_model, "input_tokens": generated.input_tokens, "output_tokens": generated.output_tokens},
+        usage={"model": active_model_name(), "input_tokens": generated.input_tokens, "output_tokens": generated.output_tokens},
     )
 
 
@@ -557,3 +573,94 @@ async def trigger_ingest(request: Request, force: bool = False, x_api_key: str |
     _spawn(_background_ingest(force=force))
     logger.info("ingestion_triggered", source="api", force=force)
     return {"status": "started", "force": force}
+
+
+
+# --- Upload mode --------------------------------------------------------------
+
+_SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _require_uploads() -> None:
+    if not settings.uploads_enabled:
+        raise HTTPException(status_code=403, detail="Upload mode is disabled on this server.")
+
+
+def _get_session(session_id: str) -> SessionIndex:
+    _require_uploads()
+    session = upload_store.get(session_id) if _SESSION_ID_RE.match(session_id) else None
+    if session is None:
+        raise HTTPException(status_code=404, detail="This upload session does not exist or has expired.")
+    return session
+
+
+async def _read_capped(request: Request, limit: int) -> bytes:
+    """Read the request body, stopping with 413 as soon as it passes ``limit``."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise HTTPException(status_code=413, detail=f"The file is larger than the {limit // (1024 * 1024)} MB limit.")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > limit:
+            raise HTTPException(status_code=413, detail=f"The file is larger than the {limit // (1024 * 1024)} MB limit.")
+    return bytes(body)
+
+
+@app.post("/api/sessions", response_model=SessionResponse, status_code=201)
+@limiter.limit(settings.rate_limit_upload)
+async def create_session(request: Request):
+    """Start a private upload session. The returned ``session_id`` is its only key."""
+    _require_uploads()
+    session = upload_store.create()
+    logger.info("upload_session_created", active=len(upload_store))
+    return session.describe()
+
+
+@app.get("/api/sessions/{session_id}", response_model=SessionResponse)
+async def get_session(session_id: str):
+    """The documents in a session and the time left before it expires."""
+    return _get_session(session_id).describe()
+
+
+@app.delete("/api/sessions/{session_id}", status_code=204)
+async def delete_session(session_id: str):
+    """Drop a session and everything uploaded to it."""
+    _require_uploads()
+    if not (_SESSION_ID_RE.match(session_id) and upload_store.delete(session_id)):
+        raise HTTPException(status_code=404, detail="This upload session does not exist or has expired.")
+
+
+@app.post("/api/sessions/{session_id}/documents", response_model=SessionResponse, status_code=201)
+@limiter.limit(settings.rate_limit_upload)
+async def upload_document(session_id: str, request: Request, filename: str):
+    """Upload one PDF, DOCX or text file as the raw request body.
+
+    ``filename`` (query parameter) gives the extension, which the file's own
+    bytes must confirm. The body is read into memory with a hard size cap and
+    is never written to disk.
+    """
+    session = _get_session(session_id)
+    data = await _read_capped(request, settings.upload_max_file_bytes)
+    try:
+        await asyncio.to_thread(session.add_document, filename, data)
+    except UploadError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message) from e
+    return session.describe()
+
+
+@app.post("/api/sessions/{session_id}/query", response_model=QueryResponse)
+@limiter.limit(settings.rate_limit_query)
+async def query_session(session_id: str, body: SessionQueryRequest, request: Request):
+    """Answer a question from the session's documents, with citations and a claim check.
+
+    The same pipeline as ``/api/query``. Answers are never cached.
+    """
+    session = _get_session(session_id)
+    if not session.chunk_count:
+        raise HTTPException(status_code=409, detail="Upload a document to this session before asking.")
+    result = await answer_question(
+        body.question, "all", body.top_k, include_trace=body.include_trace, index=session
+    )
+    result["jurisdiction_filter"] = "uploaded"
+    return QueryResponse(**result)
