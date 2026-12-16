@@ -27,7 +27,13 @@ from backend.generation.generator import (
     generate_follow_ups,
 )
 from backend.generation.grounding import verify_grounding
-from backend.generation.llm_provider import LLMError, active_model_name, classify_llm_error, llm_configured
+from backend.generation.llm_provider import (
+    LLMError,
+    active_model_name,
+    classify_llm_error,
+    llm_configured,
+    missing_key_message,
+)
 from backend.generation.prompts import UPLOAD_SYSTEM_PROMPT
 from backend.retrieval.retriever import RetrievalResult, SearchIndex, aretrieve_full
 from backend.utils.logger import get_logger
@@ -152,7 +158,7 @@ async def answer_question(
         t0 = time.perf_counter()
         try:
             if not llm_configured():
-                raise LLMError("auth", "GOOGLE_API_KEY is not set.")
+                raise LLMError("auth", missing_key_message())
             system_prompt = UPLOAD_SYSTEM_PROMPT if index is not None else None
             generated = await generate_answer(question, sources, jurisdiction, system_prompt)
             result.update(answer=generated.text, answer_mode="generated")

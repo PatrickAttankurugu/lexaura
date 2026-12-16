@@ -177,3 +177,36 @@ def test_hard_items_are_documented():
             assert len(item["expected_source_groups"]) >= 2
         if item["type"] == "unanswerable_in_domain":
             assert item["expected_behavior"] == "abstain"
+
+
+def test_generation_checkpoint_skips_finished_questions(tmp_path, monkeypatch):
+    import scripts.evaluate as ev
+    from backend.generation import llm_provider
+
+    calls = []
+
+    async def fake_answer(question, jurisdiction, top_k, **kwargs):
+        calls.append(question)
+        llm_provider.USAGE.record(100, 10)
+        return {"answer_mode": "abstained", "answer": "Not answering.", "processing_time_ms": 1}
+
+    monkeypatch.setattr("backend.pipeline.answer_question", fake_answer)
+    items = [
+        {"id": "a1", "question": "Q1?", "expected_behavior": "abstain"},
+        {"id": "a2", "question": "Q2?", "expected_behavior": "abstain"},
+    ]
+    path = tmp_path / "ckpt.jsonl"
+    first = ev.evaluate_generation(items[:1], use_judge=False, delay=0, limit=None, checkpoint=path)
+    assert first["num_questions"] == 1 and first["usage"]["calls"] == 1
+    second = ev.evaluate_generation(items, use_judge=False, delay=0, limit=None, checkpoint=path)
+    assert calls == ["Q1?", "Q2?"], "the finished question is not asked again"
+    assert second["num_questions"] == 2
+    assert second["usage"]["calls"] == 2 and second["usage"]["input_tokens"] == 200
+
+
+def test_usd_for_known_and_unknown_models():
+    from scripts.evaluate import usd_for
+
+    assert usd_for("claude-sonnet-5-5", 1_000_000, 100_000) == 3.0
+    assert usd_for("ollama/qwen", 10, 10) == 0.0
+    assert usd_for("unknown-model", 10, 10) is None

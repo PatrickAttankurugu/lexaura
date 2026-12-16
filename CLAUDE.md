@@ -20,7 +20,7 @@ backend/
   ingestion/           loader (PDF pages, OCR text) -> chunker (page + section) -> embedder -> pipeline
   retrieval/           bm25 (lexical index), retriever (dense + BM25 -> RRF -> rerank -> abstain),
                        reranker (cross-encoder), vector_store (Qdrant, embedded or server)
-  generation/          prompts, llm_provider (Gemini, typed errors), generator, citations, grounding
+  generation/          prompts, llm_provider (Claude, Gemini, Ollama; daily cap), generator, citations, grounding
   uploads/             parsing (PDF, DOCX, text validation and extraction) and session (in-memory
                        per-visitor index implementing the retriever's SearchIndex protocol)
   data/                regulatory_sources.py (official documents), fallback_content.py (synthetic
@@ -47,6 +47,7 @@ uvicorn backend.main:app --port 8000
 pytest                                   # fast: models are faked in tests/conftest.py
 ruff check backend scripts tests
 python scripts/evaluate.py --estimate-cost    # ablation + abstention + cost estimate, no LLM calls
+python scripts/evaluate.py --max-usd 3                      # generation eval on Claude (paid, needs ANTHROPIC_API_KEY)
 LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge   # generation eval on a free local model
 python scripts/record_demo.py                 # refresh frontend/demo-data.json (7 LLM calls)
 ```
@@ -68,15 +69,18 @@ Embedded Qdrant allows one process at a time on `.qdrant_local`. Stop the server
    never becomes an empty answer. Abstention is a feature, not an error.
 6. **Admin endpoints fail closed.** No `ADMIN_API_KEY` means `/api/ingest` is disabled.
 7. **Tests stay model-free.** Pure logic is separated from model calls so CI runs without torch.
-   Keep heavy imports (`sentence_transformers`, `google.genai`) inside functions.
+   Keep heavy imports (`sentence_transformers`, `google.genai`, `anthropic` clients) inside functions.
 8. **The frontend stays one file** with no build step and no runtime dependencies.
 
 ## LLM
 
-Google Gemini (`LLM_PROVIDER=gemini`, the default) or a local Ollama model (`LLM_PROVIDER=ollama`)
-through `backend/generation/llm_provider.py`. The only secret is `GOOGLE_API_KEY`.
-The free tier of `gemini-2.5-flash` allows about 20 requests a day, so budget LLM calls: the
-retrieval evaluation and the test suite use none.
+Claude (`LLM_PROVIDER=anthropic`, the default, model `ANTHROPIC_MODEL=claude-sonnet-5-5`), Google
+Gemini (`LLM_PROVIDER=gemini`) or a local Ollama model (`LLM_PROVIDER=ollama`), all through
+`backend/generation/llm_provider.py`. Secrets: `ANTHROPIC_API_KEY` (or `GOOGLE_API_KEY` for Gemini).
+Every call is paid, so budget LLM calls: the retrieval evaluation and the test suite use none, and
+`--max-usd` stops a generation run at a spend limit. The public demo is protected by a per-IP limit
+on LLM endpoints (`RATE_LIMIT_LLM`) and a server-wide daily call cap (`LLM_DAILY_CAP`), both in
+`backend/main.py` and `llm_provider.GuardedProvider`. Never put an API key in a tracked file.
 
 ## Deploy
 

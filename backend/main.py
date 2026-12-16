@@ -27,7 +27,13 @@ from slowapi.errors import RateLimitExceeded
 from backend import __version__
 from backend.config import settings
 from backend.generation.generator import classify_risk, generate_answer_stream, generate_comparison
-from backend.generation.llm_provider import LLMError, active_model_name, classify_llm_error, llm_configured
+from backend.generation.llm_provider import (
+    LLMError,
+    active_model_name,
+    classify_llm_error,
+    llm_configured,
+    missing_key_message,
+)
 from backend.ingestion.pipeline import needs_ingestion, run_ingestion
 from backend.models import (
     CompareRequest,
@@ -76,6 +82,16 @@ def client_ip(request: Request) -> str:
 
 
 limiter = Limiter(key_func=client_ip)
+
+
+def llm_endpoint_limits() -> str:
+    """Per-IP limits for endpoints that can call the LLM: ``RATE_LIMIT_QUERY`` plus ``RATE_LIMIT_LLM``.
+
+    One limit string per route, because stacked slowapi decorators would count
+    each request twice.
+    """
+    parts = [p.strip() for p in (settings.rate_limit_query, settings.rate_limit_llm) if p and p.strip()]
+    return ";".join(parts)
 
 
 # --- Response cache (LRU with TTL) --------------------------------------------
@@ -197,7 +213,7 @@ app.state.limiter = limiter
 async def _rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     return JSONResponse(
         status_code=429,
-        content={"detail": "Too many requests from this address. Please wait a minute and try again."},
+        content={"detail": "Too many requests from this address. Please try again later."},
     )
 
 
@@ -350,7 +366,7 @@ async def health_check():
 
 
 @app.post("/api/query", response_model=QueryResponse)
-@limiter.limit(settings.rate_limit_query)
+@limiter.limit(llm_endpoint_limits)
 async def query(body: QueryRequest, request: Request):
     """Answer a compliance question with cited, verified passages."""
     jurisdiction = _validate_jurisdiction(body.jurisdiction)
@@ -382,7 +398,7 @@ async def query(body: QueryRequest, request: Request):
 
 
 @app.post("/api/query/stream")
-@limiter.limit(settings.rate_limit_query)
+@limiter.limit(llm_endpoint_limits)
 async def query_stream(body: QueryRequest, request: Request):
     """Stream an answer as Server-Sent Events.
 
@@ -438,7 +454,7 @@ async def query_stream(body: QueryRequest, request: Request):
             first_token_ms = None
             try:
                 if not llm_configured():
-                    raise LLMError("auth", "GOOGLE_API_KEY is not set.")
+                    raise LLMError("auth", missing_key_message())
                 async for token in generate_answer_stream(body.question, sources, jurisdiction, usage):
                     if first_token_ms is None:
                         first_token_ms = int((time.perf_counter() - t0) * 1000)
@@ -493,7 +509,7 @@ _SSE_HEADERS = {"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Acce
 
 
 @app.post("/api/compare", response_model=CompareResponse)
-@limiter.limit(settings.rate_limit_query)
+@limiter.limit(llm_endpoint_limits)
 async def compare_jurisdictions(body: CompareRequest, request: Request):
     """Compare how several jurisdictions regulate one topic."""
     jurisdictions = list(dict.fromkeys(_validate_jurisdiction(j) for j in body.jurisdictions))
@@ -516,7 +532,7 @@ async def compare_jurisdictions(body: CompareRequest, request: Request):
 
     try:
         if not llm_configured():
-            raise LLMError("auth", "GOOGLE_API_KEY is not set.")
+            raise LLMError("auth", missing_key_message())
         generated = await generate_comparison(body.topic, by_jurisdiction)
     except Exception as e:  # noqa: BLE001
         error = classify_llm_error(e)
@@ -650,7 +666,7 @@ async def upload_document(session_id: str, request: Request, filename: str):
 
 
 @app.post("/api/sessions/{session_id}/query", response_model=QueryResponse)
-@limiter.limit(settings.rate_limit_query)
+@limiter.limit(llm_endpoint_limits)
 async def query_session(session_id: str, body: SessionQueryRequest, request: Request):
     """Answer a question from the session's documents, with citations and a claim check.
 

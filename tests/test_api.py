@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.config import settings
-from backend.generation.llm_provider import LLMError, LLMResult
+from backend.generation.llm_provider import LLMError, LLMResult, active_model_name
 from backend.retrieval.retriever import RetrievalResult
 from tests.conftest import SOURCES
 
@@ -97,7 +97,7 @@ def test_query_success_returns_verified_cited_answer(mock_retrieve, mock_generat
     data = res.json()
     assert data["answer_mode"] == "generated"
     assert data["category"] == "KYC"
-    assert data["usage"] == {"model": settings.llm_model, "input_tokens": 900, "output_tokens": 120}
+    assert data["usage"] == {"model": active_model_name(), "input_tokens": 900, "output_tokens": 120}
     # Sources carry the locator a reader needs to check the citation.
     first = data["sources"][0]
     assert first["page"] == 14 and first["section"] == "Regulation 5"
@@ -356,3 +356,59 @@ def test_client_ip_uses_forwarded_header_only_when_trusted(monkeypatch):
     assert client_ip(Request(scope)) == "127.0.0.1"
     monkeypatch.setattr(settings, "trust_proxy", True)
     assert client_ip(Request(scope)) == "203.0.113.9"
+
+
+# --- protection for the public demo ---------------------------------------------
+
+@patch("backend.pipeline.generate_answer", new_callable=AsyncMock, return_value=LLMResult(GOOD_ANSWER))
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+def test_llm_endpoints_have_a_per_ip_limit(mock_retrieve, mock_generate, client, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_llm", "2/day")
+    codes = [client.post("/api/query", json={"question": f"KYC question {i}?"}).status_code for i in range(3)]
+    assert codes == [200, 200, 429]
+    # The limit is per address: another client IP is still served.
+    monkeypatch.setattr(settings, "trust_proxy", True)
+    res = client.post("/api/query", json={"question": "KYC question 9?"}, headers={"X-Forwarded-For": "203.0.113.7"})
+    assert res.status_code == 200
+
+
+def test_llm_endpoint_limits_combine_both_settings(monkeypatch):
+    from backend.main import llm_endpoint_limits
+
+    monkeypatch.setattr(settings, "rate_limit_query", "30/minute")
+    monkeypatch.setattr(settings, "rate_limit_llm", "10/minute;100/day")
+    assert llm_endpoint_limits() == "30/minute;10/minute;100/day"
+    monkeypatch.setattr(settings, "rate_limit_llm", "")
+    assert llm_endpoint_limits() == "30/minute"
+
+
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+def test_daily_cap_turns_answers_extractive(mock_retrieve, client, monkeypatch):
+    from backend.generation import llm_provider
+
+    class _Inner:
+        name = "fake-model"
+
+        def generate_result(self, system_prompt, user_prompt):
+            return LLMResult(GOOD_ANSWER, 10, 10)
+
+    guarded = llm_provider.GuardedProvider(_Inner(), llm_provider.DailyCap(1), llm_provider.UsageMeter())
+    monkeypatch.setattr(llm_provider, "_provider", guarded)
+    first = client.post("/api/query", json={"question": "What are KYC requirements?"}).json()
+    second = client.post("/api/query", json={"question": "What is the STR filing deadline?"}).json()
+    assert first["answer_mode"] == "generated"
+    assert second["answer_mode"] == "extractive"
+    # A cached answer makes no LLM call, so it is still served after the cap.
+    again = client.post("/api/query", json={"question": "What are KYC requirements?"}).json()
+    assert again["cached"] is True and again["answer_mode"] == "generated"
+
+
+@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+def test_daily_cap_makes_compare_return_429(mock_retrieve, client, monkeypatch):
+    from backend.generation import llm_provider
+
+    guarded = llm_provider.GuardedProvider(object.__new__(type("X", (), {"name": "x"})), llm_provider.DailyCap(1))
+    guarded.cap.acquire()  # the cap is already used up
+    monkeypatch.setattr(llm_provider, "_provider", guarded)
+    res = client.post("/api/compare", json={"topic": "STR deadlines", "jurisdictions": ["nigeria", "ghana"]})
+    assert res.status_code == 429

@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     # --- Secrets ---
+    anthropic_api_key: str = ""
     google_api_key: str = ""
     # Admin endpoints are disabled entirely while this is empty (fail closed).
     admin_api_key: str = ""
@@ -28,13 +29,37 @@ class Settings(BaseSettings):
     # Trust X-Forwarded-For for the client IP (set true behind nginx or a proxy).
     trust_proxy: bool = False
     rate_limit_query: str = "30/minute"
+    # Extra per-IP limits on the endpoints that can call the LLM (query, stream,
+    # compare, session query). Several limits are separated by ";". Empty disables.
+    rate_limit_llm: str = "10/minute;100/day"
+    # Server-wide cap on LLM calls per UTC day, so strangers cannot run up the
+    # bill on a public demo. Cached answers and abstentions make no LLM call and
+    # do not count. 0 disables the cap. When it is reached, answers fall back to
+    # quoted passages and comparison returns 429 until midnight UTC.
+    llm_daily_cap: int = 500
     rate_limit_admin: str = "1/minute"
     max_question_length: int = 500
 
     # --- Models ---
-    # "gemini" (Google API, needs GOOGLE_API_KEY) or "ollama" (a local model
-    # served by Ollama: free, no key, slower on a CPU).
-    llm_provider: str = "gemini"
+    # "anthropic" (Claude, needs ANTHROPIC_API_KEY; the default), "gemini"
+    # (Google API, needs GOOGLE_API_KEY) or "ollama" (a local model served by
+    # Ollama: free, no key, slower on a CPU).
+    llm_provider: str = "anthropic"
+    anthropic_model: str = "claude-sonnet-5-5"
+    # Effort for Claude ("low", "medium", "high", "xhigh", "max"). Answers are
+    # extraction from supplied passages, so the default keeps thinking short.
+    anthropic_effort: str = "low"
+    # "adaptive" lets Claude decide how much to think. "off" sends
+    # thinking={"type": "between_tools"}, which only claude-sonnet-5-5 accepts.
+    anthropic_thinking: str = "adaptive"
+    # Server-side refusal fallback ("default" or "off"). With "default" a
+    # policy decline is re-run on a fallback model inside the same call.
+    anthropic_fallbacks: str = "default"
+    # Claude counts thinking tokens against max_tokens, so it gets more room.
+    anthropic_max_tokens: int = 8000
+    # Optional separate model for the evaluation judge (empty = the generator's).
+    judge_model: str = ""
+    # Gemini model, used when LLM_PROVIDER=gemini.
     llm_model: str = "gemini-2.5-flash"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3.5:4b"

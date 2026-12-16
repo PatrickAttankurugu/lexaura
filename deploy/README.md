@@ -13,7 +13,7 @@ A separate static frontend (Vercel) is optional.
 | Disk | 10 GB | The image holds CPU torch and both models (a few GB, not measured here) plus the Qdrant volume |
 | CPU | 2 vCPU | First start embeds the corpus (about 6,000 passages, roughly ten minutes on 2 vCPU) |
 | Ports | 80 and 443 open | nginx in front of the app container |
-| Secrets | `GOOGLE_API_KEY` (optional), `ADMIN_API_KEY` | Without a Gemini key, answers are extractive (quoted passages) |
+| Secrets | `ANTHROPIC_API_KEY` (optional), `ADMIN_API_KEY` | Without a Claude key, answers are extractive (quoted passages) |
 
 Examples that fit: a 2 vCPU / 4 GB VM on any cloud. On a 2 GB VM add a swap file (step 1).
 
@@ -47,8 +47,10 @@ cp .env.example .env
 Edit `.env`:
 
 ```
-GOOGLE_API_KEY=...            # optional; leave empty for extractive answers
-LLM_MODEL=gemini-2.5-flash-lite
+ANTHROPIC_API_KEY=...         # optional; leave empty for extractive answers
+ANTHROPIC_MODEL=claude-sonnet-5-5
+RATE_LIMIT_LLM=10/minute;100/day   # per visitor, on endpoints that call the model
+LLM_DAILY_CAP=500             # LLM calls per UTC day for the whole server; 0 disables
 ADMIN_API_KEY=<a long random string>
 ALLOWED_ORIGINS=*             # or the frontend origin if it is hosted on Vercel
 ```
@@ -116,15 +118,21 @@ recorded demo answers. No backend address is hardcoded anywhere.
 
 A Hugging Face Docker Space (free CPU tier, 16 GB RAM) can run the image alone, with Qdrant
 embedded. Set these Space variables: `PORT=7860`, `QDRANT_PATH=/tmp/qdrant`, `ENVIRONMENT=production`,
-and the secrets `GOOGLE_API_KEY` and `ADMIN_API_KEY`. Caveats: the index lives in `/tmp`, so every
+and the secrets `ANTHROPIC_API_KEY` and `ADMIN_API_KEY`. Caveats: the index lives in `/tmp`, so every
 restart re-ingests (about ten minutes), and the Space sleeps when idle. This path has not been run.
 
 ## Operational notes
 
 - **Upload mode** keeps visitors' files in the app container's memory, never on disk. Each session is
   capped at 5 files of 5 MB and expires after an hour. Set `UPLOADS_ENABLED=false` to turn it off.
-- **Gemini free tier** allows a small number of requests a day. When the quota runs out the app answers
-  extractively and says so; it does not fail.
+- **Spend protection.** Endpoints that can call the model (query, stream, compare, session query) carry a
+  per-visitor limit (`RATE_LIMIT_LLM`, default 10 a minute and 100 a day) on top of `RATE_LIMIT_QUERY`,
+  and the server stops calling the model after `LLM_DAILY_CAP` calls in a UTC day (default 500). Cached
+  answers and abstentions make no model call. Past the cap the app answers extractively and says so;
+  comparison returns 429. The cap is per process; the compose file runs one. Set a monthly spend limit
+  in the Anthropic Console as well.
+- **Provider.** Claude is the default (`LLM_PROVIDER=anthropic`). `LLM_PROVIDER=gemini` with
+  `GOOGLE_API_KEY` still works.
 - **Logs:** `docker compose logs -f app`.
 - **Re-ingest** (after changing the corpus):
   `curl -X POST "https://lexaura.example.com/api/ingest?force=true" -H "X-API-Key: $ADMIN_API_KEY"`.

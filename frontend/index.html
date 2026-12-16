@@ -379,7 +379,7 @@ td .mini i{display:block;height:100%;background:var(--gold)}
       <li><b>If the language model is unavailable</b>, the answer falls back to quoting the best passages directly, and says so.</li>
     </ul>
     <h3>Stack</h3>
-    <p>Python, FastAPI, Qdrant, sentence-transformers (<code>all-MiniLM-L6-v2</code> and <code>ms-marco-MiniLM-L-6-v2</code>), Google Gemini behind a provider interface, server-sent events, and this single HTML file with no build step. The same pipeline is exposed as an MCP server.</p>
+    <p>Python, FastAPI, Qdrant, sentence-transformers (<code>all-MiniLM-L6-v2</code> and <code>ms-marco-MiniLM-L-6-v2</code>), Claude (Anthropic) behind a provider interface, with Gemini and Ollama as options, server-sent events, and this single HTML file with no build step. The same pipeline is exposed as an MCP server.</p>
   </div>
 </div>
 
@@ -994,11 +994,11 @@ async function loadEval() {
         '<tr><td>Groundedness: weighted share of claims supported by the passages</td><td class="n">' + pct(g.groundedness) + '</td></tr>' +
         '<tr><td>Citation coverage: claims carrying a citation</td><td class="n">' + pct(g.citation_coverage) + '</td></tr>' +
         '<tr><td>Citation precision: the cited passage supports the claim</td><td class="n">' + pct(g.citation_precision) + '</td></tr>' +
-        '<tr><td>Answers citing a passage number that does not exist</td><td class="n">' + g.answers_with_invalid_citation + ' of ' + g.num_questions + '</td></tr>' +
+        '<tr><td>Answers citing a passage number that does not exist</td><td class="n">' + g.answers_with_invalid_citation + ' of ' + g.answered + '</td></tr>' +
         '<tr><td>Fact accuracy: expected facts present in the answer</td><td class="n">' + pct(g.fact_accuracy) + '</td></tr>' +
         (g.judge_quality != null ? '<tr><td>LLM judge quality</td><td class="n">' + pct(g.judge_quality) + '</td></tr>' : '') + '</tbody></table></div>';
     } else {
-      html += '<p>Not run yet: it needs a language model. The harness is ready to run with one command, on Gemini or on a free local model. The retrieval and abstention sections above cover the full question set without one.</p>';
+      html += '<p>Not run yet: it needs a language model. The harness is ready to run with one command, on Claude, Gemini or a free local model. The retrieval and abstention sections above cover the full question set without one.</p>';
     }
     body.innerHTML = html;
   } catch (e) { body.innerHTML = '<p>The scorecard is not available right now.</p>'; }

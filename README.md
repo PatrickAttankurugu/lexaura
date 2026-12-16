@@ -40,7 +40,7 @@ question
                                       best passage below threshold? --> decline, no LLM call
                                                                  |
                                       LLM answers from numbered passages, citing [n]
-                                      (Gemini, or a local Ollama model; unavailable --> quote passages)
+                                      (Claude by default, or Gemini or a local Ollama model; unavailable --> quote passages)
                                                                  |
                                       claim check: semantic support + figure check
                                       --> groundedness, citation precision, confidence
@@ -57,7 +57,7 @@ backend/
   main.py          FastAPI routes: validation, rate limits, cache, SSE, sessions, health
   pipeline.py      the shared answer pipeline
   retrieval/       bm25, retriever (SearchIndex, fusion, rerank, gate), reranker, vector_store
-  generation/      prompts, llm_provider (Gemini, Ollama), generator, citations, grounding
+  generation/      prompts, llm_provider (Claude, Gemini, Ollama; daily cap), generator, citations, grounding
   uploads/         parsing (PDF, DOCX, text), session (in-memory per-visitor index)
   ingestion/       loader, structure-aware chunker, embedder
 frontend/          index.html (the whole UI, no build step), config.js, demo-data.json
@@ -115,33 +115,37 @@ Production configuration by question type:
 
 Threshold 0.3 on the best reranked passage, chosen on the core set, so the core rates are an upper bound.
 
-### Generation
+### Generation (Claude, measured 16 December 2026)
 
-| Metric | Status |
+One run of the full golden set through `claude-sonnet-5-5` (effort `low`, adaptive thinking) with
+the LLM judge on: 62 questions, 46 answerable and 16 that should be declined, core and hard sets
+together, run with `python scripts/evaluate.py --max-usd 2` (a spend limit that was not reached).
+
+| Metric | Score |
 |---|---|
-| Faithfulness (groundedness, supported-claim share) | Not run yet: needs an LLM |
-| Answer correctness (expected facts present, optional LLM judge) | Not run yet: needs an LLM |
-| Citation accuracy (precision, coverage, invalid citations) | Not run yet: needs an LLM |
-| Abstention by the generator on in-domain unanswerable questions | Not run yet: needs an LLM |
+| Faithfulness: groundedness (weighted share of claims supported by the passages) | 82.8% |
+| Faithfulness: claims fully supported | 78.3% |
+| Correctness: expected facts present in the answer | 92.7% |
+| Correctness: LLM judge rating (same model as the generator, a soft signal) | 71.2% |
+| Citation precision (the cited passage supports the claim) | 80.8% |
+| Citation coverage (claims carrying a citation) | 87.7% |
+| Answers citing a passage number that does not exist | 0 of 39 |
+| Should-decline questions declined (gate 8, model 7) | 15 of 16 (93.8%) |
+| Answerable questions wrongly declined | 7 of 46 |
 
-The harness is complete and runs with one command:
+| Subset | Answered | Groundedness | Expected facts | Citation precision |
+|---|---|---|---|---|
+| Core | 29 of 30 | 82.1% | 95.4% | 79.1% |
+| Hard | 10 of 16 | 84.6% | 85.0% | 85.6% |
 
-```bash
-python scripts/evaluate.py --no-judge                        # Gemini, needs GOOGLE_API_KEY
-LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge    # a local model through Ollama, free
-```
+Cost of the run: 92 Claude calls (answers and judge; the gate's declines make none), 182,422 input
+and 62,685 output tokens, USD 0.99 at list price (USD 2 / USD 10 per million tokens). Mean
+end-to-end latency 13.0 s, measured on a laptop CPU with little free memory.
 
-Estimated cost of one full run (53 LLM calls; questions the gate declines make none), from the mean token counts of the 6 answers recorded for the demo (1,541 in, 575 out) and Google's 2025 paid-tier list prices:
-
-| Model | Without judge | With judge |
-|---|---|---|
-| `gemini-2.5-flash` | USD 0.10 | USD 0.11 |
-| `gemini-2.5-flash-lite` | USD 0.02 | USD 0.02 |
-
-The Gemini free tier costs nothing but caps requests per day, so a full run needs a paid key or several days.
-
-A local run with `qwen3.5:4b` was attempted on the development laptop and failed to load the model
-for lack of free memory, so no local numbers exist either.
+The same harness runs on Gemini (`LLM_PROVIDER=gemini`) or on a free local model
+(`LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge`). A local run with `qwen3.5:4b` was
+attempted on the development laptop and failed to load the model for lack of free memory, so no
+local numbers exist.
 
 ### What the numbers show
 
@@ -157,10 +161,16 @@ for lack of free memory, so no local numbers exist either.
 - **Paraphrase fails.** Neither paraphrase question retrieves a passage with the expected fact. One ("Can a
   crypto exchange skip collecting sender and recipient details for small transfers?") scores 0.013 at the
   cross-encoder and is wrongly declined by the gate: the only answerable question the gate rejects.
-- **The gate cannot catch on-topic questions the corpus does not answer.** Of 8 such questions it
-  declines 1; the others score 0.38 to 0.88 because the corpus holds passages on the same topic. Declining
-  them depends on the generator following the prompt, which is exactly what the unrun generation eval
-  would measure.
+- **The gate cannot catch on-topic questions the corpus does not answer, and the generator mostly
+  does.** Of 8 such questions the gate declines 1; the others score 0.38 to 0.88 because the corpus holds
+  passages on the same topic. Claude declined 6 of the remaining 7 from the passages; it answered one
+  (hard-oos-06).
+- **The generator is cautious on multi-hop.** 5 of the 8 multi-hop questions were declined by the model,
+  which matches the retrieval result above: when one of the two instruments is missing from the top 5,
+  the model says the passages do not cover it. Of the 7 wrongly declined answerable questions, 6 are
+  model declines (5 multi-hop, one South African STR question) and 1 is the paraphrase the gate rejects.
+- **About one claim in five is not fully supported.** Groundedness is 82.8% and citation precision
+  80.8%; no answer cited a passage that does not exist.
 - **Out of scope stays at 7 of 8.** The South African tourist visa question still scores 0.918, matched to
   customer identification documents.
 
@@ -189,13 +199,23 @@ python scripts/ingest.py                               # about ten minutes on a 
 uvicorn backend.main:app --port 8000                   # http://localhost:8000
 ```
 
-Without `GOOGLE_API_KEY` (and with the default provider) answers are extractive. With
-`LLM_PROVIDER=ollama` and Ollama running, answers are generated locally at no cost.
+Without `ANTHROPIC_API_KEY` (and with the default provider, Claude) answers are extractive.
+`LLM_PROVIDER=gemini` with `GOOGLE_API_KEY` uses Gemini. With `LLM_PROVIDER=ollama` and Ollama
+running, answers are generated locally at no cost.
+
+### Spend protection for a public demo
+
+Endpoints that can call the model (`/api/query`, `/api/query/stream`, `/api/compare`,
+`/api/sessions/{id}/query`) carry a per-IP limit, `RATE_LIMIT_LLM` (default 10 a minute and 100 a
+day), on top of `RATE_LIMIT_QUERY`. A server-wide cap, `LLM_DAILY_CAP` (default 500 model calls per
+UTC day, 0 disables), stops model calls once reached: answers fall back to quoted passages with a
+notice, and comparison returns 429, until midnight UTC. Cached answers and abstentions make no model
+call and do not count.
 
 ## Tests
 
 ```bash
-pytest                       # 206 tests pass; 10 integration tests skip without a live server
+pytest                       # 232 tests pass; 10 integration tests skip without a live server
 ruff check backend scripts tests
 ```
 

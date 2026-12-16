@@ -9,11 +9,11 @@ Embeddings `all-MiniLM-L6-v2`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`, 
 
 | Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | MRR | Official share | Latency |
 |---|---|---|---|---|---|---|
-| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 74.7% | 313 ms |
-| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 76.0% | 10 ms |
-| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 74.7% | 278 ms |
-| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 71.3% | 2092 ms |
-| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% | 0.923 | 71.3% | 2651 ms |
+| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 74.7% | 154 ms |
+| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 76.0% | 9 ms |
+| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 74.7% | 158 ms |
+| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 71.3% | 3243 ms |
+| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% | 0.923 | 71.3% | 2727 ms |
 
 Bold is the production configuration. Doc hit: an expected instrument is in the top 5. Passage hit: a returned passage is from an expected instrument and contains an expected fact. MRR is over the first passage hit. With 30 questions, one question moves a rate by 3.3 points, so gaps of that size between configurations are within noise.
 
@@ -23,11 +23,11 @@ Bold is the production configuration. Doc hit: an expected instrument is in the 
 
 | Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | All instruments@5 (multi-hop) | MRR | Official share | Latency |
 |---|---|---|---|---|---|---|---|
-| Dense only | 68.8% | 100.0% | 31.2% | 87.5% | 0.193 | 92.5% | 420 ms |
-| BM25 only | 75.0% | 100.0% | 25.0% | 12.5% | 0.172 | 91.3% | 14 ms |
-| Hybrid (RRF) | 75.0% | 100.0% | 37.5% | 75.0% | 0.172 | 92.5% | 281 ms |
-| Dense + rerank | 75.0% | 100.0% | 31.2% | 75.0% | 0.250 | 87.5% | 2602 ms |
-| **Hybrid + rerank** | 62.5% | 100.0% | 37.5% | 75.0% | 0.255 | 91.3% | 2230 ms |
+| Dense only | 68.8% | 100.0% | 31.2% | 87.5% | 0.193 | 92.5% | 129 ms |
+| BM25 only | 75.0% | 100.0% | 25.0% | 12.5% | 0.172 | 91.3% | 7 ms |
+| Hybrid (RRF) | 75.0% | 100.0% | 37.5% | 75.0% | 0.172 | 92.5% | 138 ms |
+| Dense + rerank | 75.0% | 100.0% | 31.2% | 75.0% | 0.250 | 87.5% | 2562 ms |
+| **Hybrid + rerank** | 62.5% | 100.0% | 37.5% | 75.0% | 0.255 | 91.3% | 3006 ms |
 
 Production configuration by question type:
 
@@ -56,13 +56,25 @@ In-domain questions the corpus cannot answer are on topic, so the gate is not ex
 
 ## 3. Generation
 
-Not run yet: needs an LLM. No paid API call was made for this scorecard. Run it with `python scripts/evaluate.py --no-judge` (Gemini, needs `GOOGLE_API_KEY`) or `LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge` (a local model, free).
+62 questions run through `claude-sonnet-5-5` on 2026-12-16: 46 answerable, 16 that should be declined.
 
-Estimated cost of one full run: 53 LLM calls (questions the gate declines make none), about 81,690 input and 30,466 output tokens without the judge.
+| Metric | Score |
+|---|---|
+| Faithfulness: groundedness (weighted share of claims supported by the passages) | 82.8% |
+| Faithfulness: claims fully supported | 78.3% |
+| Correctness: expected facts present in the answer | 92.7% |
+| Correctness: LLM judge rating | 71.2% |
+| Citation precision (the cited passage supports the claim) | 80.8% |
+| Citation coverage (claims carrying a citation) | 87.7% |
+| Answers citing a passage number that does not exist | 0 of 39 |
+| Abstention: should-decline questions declined (gate 8, model 7) | 93.8% |
+| Answerable questions wrongly declined | 7 of 46 |
 
-| Model | Without judge | With judge |
-|---|---|---|
-| `gemini-2.5-flash` | USD 0.10 | USD 0.11 |
-| `gemini-2.5-flash-lite` | USD 0.02 | USD 0.02 |
+Mean end-to-end latency 12998 ms. The judge is the same model as the generator, so treat it as a soft signal. A model decline is detected by a pattern match on the Direct Answer section (is_model_decline).
 
-Tokens per answer are the means measured on the 6 answers recorded for the demo (1541 in, 575 out); the mean prompt for this golden set is 6679 characters. Prices are Google's paid-tier list prices published in 2025, in USD per million tokens. The free tier costs nothing but caps requests per day. A local Ollama model costs nothing.
+Run cost: 92 LLM calls, 182,422 input and 62,685 output tokens, USD 0.99. Measured from the API's token counts for every call in the run (answers and judge), priced at the list price of claude-sonnet-5-5.
+
+| Subset | Answered | Groundedness | Expected facts | Citation precision |
+|---|---|---|---|---|
+| core | 29 | 82.1% | 95.4% | 79.1% |
+| hard | 10 | 84.6% | 85.0% | 85.6% |

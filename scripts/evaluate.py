@@ -40,6 +40,7 @@ would cost without making any.
     python scripts/evaluate.py --retrieval-only        # sections 1 and 2
     python scripts/evaluate.py --estimate-cost         # 1 and 2, plus a cost estimate for 3
     python scripts/evaluate.py --no-judge              # everything except the judge
+    python scripts/evaluate.py --max-usd 3             # stop the generation run past USD 3 of estimated spend
     LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge   # free, with a local model
 """
 
@@ -199,12 +200,25 @@ def abstention_stats(in_scope_scores: list[float], out_scope_scores: list[float]
     }
 
 
-# Paid-tier list prices in USD per million tokens (input, output), as published
-# by Google in 2025. Check the current price page before relying on them.
+# List prices in USD per million tokens (input, output): Anthropic's published
+# API prices for Claude (as of November 2026) and Google's paid-tier prices for
+# Gemini (2025). Check the current price pages before relying on them.
 PRICES_USD_PER_M = {
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
     "gemini-2.5-flash": (0.30, 2.50),
     "gemini-2.5-flash-lite": (0.10, 0.40),
 }
+
+
+def usd_for(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """Cost at list price, or None for a model without a known price (a local model costs nothing)."""
+    if model.startswith("ollama/"):
+        return 0.0
+    price = PRICES_USD_PER_M.get(model)
+    if price is None:
+        return None
+    return round(input_tokens / 1e6 * price[0] + output_tokens / 1e6 * price[1], 4)
 
 
 def estimate_generation_cost(
@@ -436,8 +450,9 @@ def cost_estimate(prompt_stats: dict) -> dict:
     return {
         "basis": basis,
         "prices_note": (
-            "Prices are Google's paid-tier list prices published in 2025, in USD per million tokens. "
-            "The free tier costs nothing but caps requests per day. A local Ollama model costs nothing."
+            "Prices are list prices in USD per million tokens: Anthropic's for Claude (November 2026), "
+            "Google's paid tier for Gemini (2025). Claude output tokens include thinking tokens, which "
+            "these estimates do not count. A local Ollama model costs nothing."
         ),
         "prices_usd_per_m": {m: {"input": p[0], "output": p[1]} for m, p in PRICES_USD_PER_M.items()},
         "usd_by_model_order": list(PRICES_USD_PER_M),
@@ -449,12 +464,12 @@ def cost_estimate(prompt_stats: dict) -> dict:
 # --- Section 3: generation (LLM) -------------------------------------------------
 
 def _judge(question: str, answer: str, facts: list[str]) -> float | None:
-    from backend.generation.llm_provider import get_provider
+    from backend.generation.llm_provider import get_judge_provider
     from backend.generation.prompts import JUDGE_PROMPT
 
     try:
         prompt = JUDGE_PROMPT.format(question=question, facts="; ".join(facts), answer=answer)
-        return _parse_judge_score(get_provider().generate("You are a strict evaluation judge.", prompt))
+        return _parse_judge_score(get_judge_provider().generate("You are a strict evaluation judge.", prompt))
     except Exception as e:  # noqa: BLE001
         logger.error("judge_failed", error=str(e)[:200])
         return None
@@ -507,15 +522,44 @@ def _outcome(result: dict) -> str:
     return "model" if is_model_decline(result["answer"]) else "answered"
 
 
-def evaluate_generation(items: list[dict], use_judge: bool, delay: float, limit: int | None) -> dict:
+def evaluate_generation(
+    items: list[dict],
+    use_judge: bool,
+    delay: float,
+    limit: int | None,
+    max_usd: float | None = None,
+    checkpoint: Path | None = None,
+) -> dict:
     """Run the full pipeline and score the answers.
 
     Answerable questions are scored for faithfulness, correctness and
     citations; should-decline questions for whether they were declined. Stops
     at the first answer the LLM could not generate (quota or outage) and
     reports how far it got, instead of padding the averages with fallbacks.
+    With ``max_usd`` it also stops once the estimated spend so far passes it.
+    Tokens and cost cover every LLM call in the run, judge calls included.
+    With ``checkpoint`` each scored question is appended to that JSONL file
+    with its token counts, and a rerun skips the questions already in it, so
+    a crash does not repeat paid calls. Totals include the carried-over rows.
     """
+    from backend.generation.llm_provider import USAGE, judge_model_name
     from backend.pipeline import answer_question
+
+    USAGE.reset()
+    model = active_model_name()
+
+    def spent() -> float | None:
+        u = USAGE.snapshot()
+        return usd_for(model, u["input_tokens"], u["output_tokens"])
+
+    def over_budget() -> bool:
+        nonlocal stopped_reason
+        cost = spent()
+        if max_usd is not None and cost is not None and cost > max_usd:
+            stopped_reason = f"budget: estimated spend USD {cost:.2f} passed the USD {max_usd:.2f} limit"
+            logger.warning("generation_eval_stopped", reason=stopped_reason)
+            return True
+        return False
 
     answerable = [i for i in items if not _is_out_of_scope(i)]
     if limit is not None:
@@ -525,6 +569,25 @@ def evaluate_generation(items: list[dict], use_judge: bool, delay: float, limit:
     answer_rows: list[dict] = []
     abstain_rows: list[dict] = []
     stopped_reason: str | None = None
+    done: set[str] = set()
+    if checkpoint is not None and checkpoint.exists():
+        for line in checkpoint.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            saved = json.loads(line)
+            (answer_rows if saved["kind"] == "answer" else abstain_rows).append(saved["row"])
+            done.add(saved["row"]["id"])
+            u = saved["usage"]
+            USAGE.add(u["calls"], u["input_tokens"], u["output_tokens"])
+        logger.info("generation_eval_resumed", carried_over=len(done), usage=USAGE.snapshot())
+
+    def save(kind: str, row: dict, before: dict) -> None:
+        if checkpoint is None:
+            return
+        after = USAGE.snapshot()
+        usage = {k: after[k] - before[k] for k in after}
+        with checkpoint.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"kind": kind, "row": row, "usage": usage}) + "\n")
 
     def run(item: dict) -> dict | None:
         nonlocal stopped_reason
@@ -538,6 +601,11 @@ def evaluate_generation(items: list[dict], use_judge: bool, delay: float, limit:
         return result
 
     for item in answerable:
+        if item["id"] in done:
+            continue
+        if over_budget():
+            break
+        before = USAGE.snapshot()
         result = run(item)
         if result is None:
             break
@@ -567,22 +635,44 @@ def evaluate_generation(items: list[dict], use_judge: bool, delay: float, limit:
                 output_tokens=(result.get("usage") or {}).get("output_tokens"),
             )
         answer_rows.append(row)
+        save("answer", row, before)
         logger.info("generation_evaluated", id=item["id"], outcome=row["outcome"], groundedness=row.get("groundedness"))
 
     if stopped_reason is None:
         for item in should_abstain:
+            if item["id"] in done:
+                continue
+            if over_budget():
+                break
+            before = USAGE.snapshot()
             result = run(item)
             if result is None:
                 break
-            abstain_rows.append({"id": item["id"], "type": item.get("type", "out_of_scope"), "outcome": _outcome(result)})
+            row = {"id": item["id"], "type": item.get("type", "out_of_scope"), "outcome": _outcome(result)}
+            abstain_rows.append(row)
+            save("abstain", row, before)
 
+    judge_model = judge_model_name()
+    usage = USAGE.snapshot()
     return {
         "generated_at": datetime.now(UTC).isoformat(),
-        "model": active_model_name(),
+        "model": model,
         "num_questions": len(answer_rows) + len(abstain_rows),
         "stopped_early": stopped_reason,
         "judge_enabled": use_judge,
-        "judge_note": "The judge is the same model as the generator, so treat it as a soft signal.",
+        "judge_model": judge_model if use_judge else None,
+        "judge_note": (
+            "The judge is the same model as the generator, so treat it as a soft signal."
+            if judge_model == model
+            else f"The judge is {judge_model}."
+        ),
+        "usage": {
+            **usage,
+            "usd": spent(),
+            "max_usd": max_usd,
+            "note": "Measured from the API's token counts for every call in the run (answers and judge), "
+            f"priced at the list price of {model}.",
+        },
         "decline_note": "A model decline is detected by a pattern match on the Direct Answer section (is_model_decline).",
         **summarize_generation(answer_rows, abstain_rows),
         "items": answer_rows,
@@ -674,7 +764,7 @@ def _render_generation(g: dict | None, cost: dict | None) -> list[str]:
     if not g or not g.get("num_questions"):
         lines = [
             "Not run yet: needs an LLM. No paid API call was made for this scorecard. Run it with "
-            "`python scripts/evaluate.py --no-judge` (Gemini, needs `GOOGLE_API_KEY`) or "
+            "`python scripts/evaluate.py --max-usd 3` (Claude, needs `ANTHROPIC_API_KEY`) or "
             "`LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge` (a local model, free).",
         ]
         if cost:
@@ -717,6 +807,22 @@ def _render_generation(g: dict | None, cost: dict | None) -> list[str]:
         "",
         f"Mean end-to-end latency {g['mean_latency_ms']} ms. {g['judge_note']} {g['decline_note']}",
     ]
+    u = g.get("usage")
+    if u and u.get("calls"):
+        cost = f"USD {u['usd']:.2f}" if u.get("usd") is not None else "not priced"
+        lines += [
+            "",
+            f"Run cost: {u['calls']} LLM calls, {u['input_tokens']:,} input and {u['output_tokens']:,} output tokens, "
+            f"{cost}. {u['note']}",
+        ]
+    subsets = g.get("by_subset") or {}
+    if subsets:
+        lines += ["", "| Subset | Answered | Groundedness | Expected facts | Citation precision |", "|---|---|---|---|---|"]
+        lines += [
+            f"| {name} | {v['questions']} | {_pct(v['groundedness'])} | {_pct(v['fact_accuracy'])} | "
+            f"{_pct(v['citation_precision'])} |"
+            for name, v in subsets.items()
+        ]
     return lines
 
 
@@ -821,6 +927,13 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="Generation: evaluate only the first N answerable questions.")
     parser.add_argument("--no-judge", action="store_true", help="Generation: skip the LLM judge.")
     parser.add_argument("--delay", type=float, default=0.0, help="Generation: seconds to pause between LLM calls.")
+    parser.add_argument(
+        "--checkpoint", type=Path, default=None,
+        help="Generation: append each scored question to this JSONL file and skip those already in it.",
+    )
+    parser.add_argument(
+        "--max-usd", type=float, default=None, help="Generation: stop once the estimated spend passes this many USD."
+    )
     args = parser.parse_args()
 
     setup_logging()
@@ -832,7 +945,10 @@ def main() -> None:
     if args.retrieval_only or args.estimate_cost:
         generation = _previous_generation()
     else:
-        generation = evaluate_generation(items, use_judge=not args.no_judge, delay=args.delay, limit=args.limit)
+        generation = evaluate_generation(
+            items, use_judge=not args.no_judge, delay=args.delay, limit=args.limit, max_usd=args.max_usd,
+            checkpoint=args.checkpoint,
+        )
 
     card = build_scorecard(retrieval, abstention, generation, retrieval_hard, cost, golden.get("version"))
     write_scorecard(card)
