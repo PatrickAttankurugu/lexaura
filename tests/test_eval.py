@@ -86,3 +86,127 @@ def test_golden_set_is_valid():
         assert item["jurisdiction"] in valid_j
     for item in in_scope:
         assert item["expected_source_keywords"] and item["expected_facts"]
+
+
+# --- 4.0 harness: hard set, generation metrics, cost estimate --------------------
+
+from scripts.evaluate import (  # noqa: E402
+    _groups_hit,
+    estimate_generation_cost,
+    is_model_decline,
+    render_markdown,
+    summarize_generation,
+)
+
+
+def test_groups_hit_needs_every_instrument():
+    sources = [{"source_title": "Anti-Money Laundering Act 2020 (Act 1044)"}, {"source_title": "FATF 40"}]
+    assert _groups_hit(sources, [["Act 1044"], ["FATF 40"]]) == 1.0
+    assert _groups_hit(sources, [["Act 1044"], ["Money Laundering (Prevention"]]) == 0.0
+    assert _groups_hit(sources, None) is None
+
+
+def test_model_decline_reads_the_direct_answer_only():
+    declined = "**Direct Answer**\nThe passages provided do not address paid-up capital for VASPs in Kenya.\n**Key References**\n- none"
+    assert is_model_decline(declined) is True
+    answered = (
+        "**Direct Answer**\nA report must be filed within 24 hours [1].\n"
+        "**Compliance Implications**\nThe passages do not state the penalty [2]."
+    )
+    assert is_model_decline(answered) is False
+    assert is_model_decline("I cannot answer this from the supplied text.") is True
+
+
+def test_cost_estimate_counts_judge_calls():
+    no_judge = estimate_generation_cost(10, 1500, 500, False, 100)
+    assert no_judge["llm_calls"] == 10 and no_judge["input_tokens"] == 15000 and no_judge["output_tokens"] == 5000
+    # gemini-2.5-flash: 15k * 0.30/M + 5k * 2.50/M
+    assert abs(no_judge["usd_by_model"]["gemini-2.5-flash"] - (0.0045 + 0.0125)) < 1e-6
+    with_judge = estimate_generation_cost(10, 1500, 500, True, 100)
+    assert with_judge["llm_calls"] == 20 and with_judge["input_tokens"] == 15000 + 10 * 600
+
+
+def test_summarize_generation_metrics():
+    answers = [
+        {"outcome": "answered", "subset": "core", "groundedness": 1.0, "total_claims": 4, "supported_claims": 4,
+         "citation_precision": 1.0, "citation_coverage": 1.0, "fact_accuracy": 0.5, "invalid_citations": 0, "latency_ms": 100},
+        {"outcome": "answered", "subset": "hard", "groundedness": 0.5, "total_claims": 4, "supported_claims": 2,
+         "citation_precision": 0.5, "citation_coverage": 1.0, "fact_accuracy": 1.0, "invalid_citations": 1, "latency_ms": 300},
+        {"outcome": "model", "subset": "hard", "latency_ms": 50},
+    ]
+    declines = [{"outcome": "gate"}, {"outcome": "model"}, {"outcome": "answered"}, {"outcome": "gate"}]
+    s = summarize_generation(answers, declines)
+    assert s["answered"] == 2 and s["groundedness"] == 0.75 and s["supported_claim_share"] == 0.75
+    assert s["answers_with_invalid_citation"] == 1 and s["wrongly_declined"] == 1
+    assert s["declined_by_gate"] == 2 and s["declined_by_model"] == 1 and s["abstention_rate"] == 0.75
+    assert s["by_subset"]["hard"]["questions"] == 1
+
+
+def test_scorecard_says_generation_not_run_with_cost():
+    ablation = [{"name": "Hybrid + rerank", "hit_at_1": 1.0, "hit_at_k": 1.0, "passage_hit_at_k": 1.0, "mrr": 1.0,
+                 "official_share": 1.0, "mean_latency_ms": 5, "all_groups_hit_at_k": None}]
+    card = {
+        "generated_at": "2026-12-16T00:00:00", "golden_set_version": "4.0",
+        "corpus": {"documents": 1, "official_documents": 1, "synthetic_documents": 0, "chunks": 1},
+        "config": {"embedding_model": "e", "reranker_model": "r"},
+        "retrieval": {"num_questions": 1, "top_k": 5, "production_config": "Hybrid + rerank", "ablation": ablation, "note": ""},
+        "abstention": {"threshold": 0.3, "in_scope_questions": 1, "in_scope_answered": 1, "in_scope_answer_rate": 1.0,
+                       "out_of_scope_questions": 1, "out_of_scope_declined": 1, "out_of_scope_decline_rate": 1.0,
+                       "lowest_in_scope_score": 0.9, "highest_out_of_scope_score": 0.01, "note": ""},
+        "generation": None,
+        "generation_cost_estimate": {
+            "basis": "b.", "prices_note": "p.", "usd_by_model_order": ["gemini-2.5-flash"],
+            "without_judge": estimate_generation_cost(2, 1000, 500, False, 100),
+            "with_judge": estimate_generation_cost(2, 1000, 500, True, 100),
+        },
+    }
+    md = render_markdown(card)
+    assert "Not run yet: needs an LLM" in md and "gemini-2.5-flash" in md
+
+
+def test_hard_items_are_documented():
+    path = Path(__file__).resolve().parent.parent / "eval" / "golden_set.json"
+    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+    hard = [i for i in items if i.get("difficulty") == "hard"]
+    assert len(hard) >= 20
+    types = {i["type"] for i in hard}
+    assert {"multi_hop", "negation", "paraphrase", "unanswerable_in_domain"} <= types
+    for item in hard:
+        assert item["authoring_note"]
+        if item["type"] == "multi_hop":
+            assert len(item["expected_source_groups"]) >= 2
+        if item["type"] == "unanswerable_in_domain":
+            assert item["expected_behavior"] == "abstain"
+
+
+def test_generation_checkpoint_skips_finished_questions(tmp_path, monkeypatch):
+    import scripts.evaluate as ev
+    from backend.generation import llm_provider
+
+    calls = []
+
+    async def fake_answer(question, jurisdiction, top_k, **kwargs):
+        calls.append(question)
+        llm_provider.USAGE.record(100, 10)
+        return {"answer_mode": "abstained", "answer": "Not answering.", "processing_time_ms": 1}
+
+    monkeypatch.setattr("backend.pipeline.answer_question", fake_answer)
+    items = [
+        {"id": "a1", "question": "Q1?", "expected_behavior": "abstain"},
+        {"id": "a2", "question": "Q2?", "expected_behavior": "abstain"},
+    ]
+    path = tmp_path / "ckpt.jsonl"
+    first = ev.evaluate_generation(items[:1], use_judge=False, delay=0, limit=None, checkpoint=path)
+    assert first["num_questions"] == 1 and first["usage"]["calls"] == 1
+    second = ev.evaluate_generation(items, use_judge=False, delay=0, limit=None, checkpoint=path)
+    assert calls == ["Q1?", "Q2?"], "the finished question is not asked again"
+    assert second["num_questions"] == 2
+    assert second["usage"]["calls"] == 2 and second["usage"]["input_tokens"] == 200
+
+
+def test_usd_for_known_and_unknown_models():
+    from scripts.evaluate import usd_for
+
+    assert usd_for("claude-sonnet-5-5", 1_000_000, 100_000) == 3.0
+    assert usd_for("ollama/qwen", 10, 10) == 0.0
+    assert usd_for("unknown-model", 10, 10) is None

@@ -9,7 +9,7 @@
 # First-time setup on the server (once):
 #   sudo apt-get install -y docker.io docker-compose-v2 nginx
 #   git clone https://github.com/PatrickAttankurugu/lexaura.git /opt/lexaura
-#   cp /opt/lexaura/.env.example /opt/lexaura/.env   # then set GOOGLE_API_KEY and ADMIN_API_KEY
+#   cp /opt/lexaura/.env.example /opt/lexaura/.env   # then set ANTHROPIC_API_KEY and ADMIN_API_KEY
 #   sudo cp /opt/lexaura/nginx/lexaura.conf /etc/nginx/sites-available/lexaura
 #   sudo ln -sf /etc/nginx/sites-available/lexaura /etc/nginx/sites-enabled/lexaura
 #   sudo nginx -t && sudo systemctl reload nginx
@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ ! -f .env ]; then
-    echo "Missing .env. Copy .env.example to .env and set GOOGLE_API_KEY first." >&2
+    echo "Missing .env. Copy .env.example to .env and set ANTHROPIC_API_KEY first." >&2
     exit 1
 fi
 

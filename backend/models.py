@@ -35,6 +35,35 @@ class QueryRequest(BaseModel):
     )
 
 
+class SessionQueryRequest(BaseModel):
+    """A question about the documents uploaded to one session."""
+
+    question: str = Field(..., min_length=1, max_length=500, description="The question")
+    top_k: int = Field(default=5, ge=1, le=20, description="Number of passages to retrieve")
+    include_trace: bool = Field(default=False, description="Include the retrieval trace")
+
+
+class UploadedDocumentInfo(BaseModel):
+    """One file in an upload session."""
+
+    doc_id: str
+    filename: str
+    kind: str = Field(description="pdf, docx or text")
+    pages: int | None = None
+    chunks: int
+    size_bytes: int
+
+
+class SessionResponse(BaseModel):
+    """An upload session: its documents, size and limits."""
+
+    session_id: str
+    expires_in_s: int
+    documents: list[UploadedDocumentInfo]
+    chunks: int
+    limits: dict
+
+
 class SourceDocument(BaseModel):
     """A retrieved passage with its metadata. Its position in the list is its citation number."""
 
@@ -46,7 +75,8 @@ class SourceDocument(BaseModel):
     relevance_score: float = Field(description="Cross-encoder relevance (0-1) when reranked, else fused rank score")
     provenance: str = Field(
         default="official_document",
-        description="'official_document' (verbatim regulation) or 'synthetic_fallback' (hand-written summary)",
+        description="'official_document' (verbatim regulation), 'synthetic_fallback' (hand-written summary) "
+        "or 'user_upload' (a document uploaded in upload mode)",
     )
     page: int | None = Field(default=None, description="Page of the source PDF the passage starts on")
     section: str | None = Field(default=None, description="Nearest structural heading above the passage")
@@ -208,3 +238,4 @@ class HealthResponse(BaseModel):
     version: str
     ingestion_error: str | None = None
     pipeline: dict = Field(default_factory=dict)
+    uploads_enabled: bool = False

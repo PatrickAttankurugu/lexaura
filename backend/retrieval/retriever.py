@@ -22,6 +22,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from backend.config import settings
 from backend.retrieval.bm25 import get_bm25_index, tokenize
@@ -206,6 +207,36 @@ def _dense_search(question: str, country: str | None, limit: int) -> list[tuple[
     return [(p.payload or {}, str(p.id), float(p.score)) for p in points]
 
 
+class SearchIndex(Protocol):
+    """The two first-stage searches retrieval needs. Fusion, reranking and the
+    abstention gate are shared, so any index gets the same pipeline.
+
+    The regulatory corpus is one implementation (:class:`CorpusIndex`); a
+    visitor's uploaded documents are another (``backend.uploads.session``).
+    """
+
+    def dense_search(self, question: str, country: str | None, limit: int) -> list[tuple[dict, str, float]]:
+        """(payload, id, cosine similarity) best first."""
+        ...
+
+    def lexical_search(self, query: str, country: str | None, limit: int) -> list[tuple[dict, float]]:
+        """(payload with an ``id`` key, BM25 score) best first."""
+        ...
+
+
+class CorpusIndex:
+    """The regulatory corpus: Qdrant for dense search, the in-process BM25 index for lexical."""
+
+    def dense_search(self, question: str, country: str | None, limit: int) -> list[tuple[dict, str, float]]:
+        return _dense_search(question, country, limit)
+
+    def lexical_search(self, query: str, country: str | None, limit: int) -> list[tuple[dict, float]]:
+        return get_bm25_index().search(query, top_k=limit, country=country)
+
+
+CORPUS_INDEX = CorpusIndex()
+
+
 def retrieve_full(
     question: str,
     jurisdiction: str = "all",
@@ -214,12 +245,15 @@ def retrieve_full(
     mode: str | None = None,
     rerank: bool | None = None,
     with_trace: bool = False,
+    index: SearchIndex | None = None,
 ) -> RetrievalResult:
     """Run the full retrieval pipeline (synchronous; call from a worker thread).
 
     ``mode`` and ``rerank`` override the configured defaults, which is how the
-    evaluation harness runs its ablation.
+    evaluation harness runs its ablation. ``index`` defaults to the regulatory
+    corpus; upload mode passes a session index.
     """
+    index = index or CORPUS_INDEX
     mode = mode or settings.retrieval_mode
     if mode not in VALID_MODES:
         raise ValueError(f"Unknown retrieval mode: {mode}")
@@ -234,7 +268,7 @@ def retrieve_full(
     if mode in ("hybrid", "dense"):
         t0 = time.perf_counter()
         dense_ids: list[str] = []
-        for rank, (payload, point_id, score) in enumerate(_dense_search(question, country, fetch_k), start=1):
+        for rank, (payload, point_id, score) in enumerate(index.dense_search(question, country, fetch_k), start=1):
             cand = pool.setdefault(point_id, _candidate(payload, point_id))
             cand["dense_score"] = round(score, 4)
             cand["dense_rank"] = rank
@@ -245,7 +279,7 @@ def retrieve_full(
     if mode in ("hybrid", "bm25"):
         t0 = time.perf_counter()
         bm25_ids: list[str] = []
-        hits = get_bm25_index().search(expanded, top_k=fetch_k, country=country)
+        hits = index.lexical_search(expanded, country, fetch_k)
         for rank, (payload, score) in enumerate(hits, start=1):
             point_id = payload["id"]
             cand = pool.setdefault(point_id, _candidate(payload, point_id))
@@ -373,9 +407,13 @@ def retrieve(question: str, jurisdiction: str = "all", top_k: int = 5) -> list[d
 
 
 async def aretrieve_full(
-    question: str, jurisdiction: str = "all", top_k: int = 5, with_trace: bool = False
+    question: str,
+    jurisdiction: str = "all",
+    top_k: int = 5,
+    with_trace: bool = False,
+    index: SearchIndex | None = None,
 ) -> RetrievalResult:
     """Async wrapper: runs retrieval in a worker thread so the event loop stays free."""
     return await asyncio.to_thread(
-        retrieve_full, question, jurisdiction, top_k, with_trace=with_trace
+        retrieve_full, question, jurisdiction, top_k, with_trace=with_trace, index=index
     )

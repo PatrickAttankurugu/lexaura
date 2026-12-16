@@ -14,11 +14,16 @@ services:
       # Bound to localhost; nginx on the host is the public entry point.
       - "127.0.0.1:8080:8000"
     environment:
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
-      # The free tier of gemini-2.5-flash allows about 20 requests a day, which a
-      # public demo exhausts quickly. flash-lite has a higher free quota. When
-      # the quota runs out the app answers extractively instead of failing.
+      - LLM_PROVIDER=${LLM_PROVIDER:-anthropic}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash-lite}
+      # Spend protection for the public demo: per-IP limits on LLM endpoints and
+      # a server-wide daily cap on LLM calls. Past the cap, answers are quoted
+      # passages until midnight UTC.
+      - RATE_LIMIT_LLM=${RATE_LIMIT_LLM:-10/minute;100/day}
+      - LLM_DAILY_CAP=${LLM_DAILY_CAP:-500}
       - ADMIN_API_KEY=${ADMIN_API_KEY:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
       - QDRANT_PATH=
@@ -26,6 +31,8 @@ services:
       - QDRANT_PORT=6333
       - TRUST_PROXY=true
       - ENVIRONMENT=production
+      # Upload mode keeps visitors' files in this container's memory only.
+      - UPLOADS_ENABLED=${UPLOADS_ENABLED:-true}
     depends_on:
       - qdrant
     restart: unless-stopped

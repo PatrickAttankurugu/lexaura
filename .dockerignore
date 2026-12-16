@@ -1,0 +1,16 @@
+# Keep the build context small: the image copies only backend/, frontend/,
+# scripts/ and eval/, but Docker sends the whole context to the daemon first.
+.git
+.venv
+venv
+.qdrant_local
+qdrant_storage
+.cache
+.pytest_cache
+.ruff_cache
+.playwright-mcp
+**/__pycache__
+.env
+*.env
+tests
+docs
