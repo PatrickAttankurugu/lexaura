@@ -26,7 +26,7 @@ from slowapi.errors import RateLimitExceeded
 
 from backend import __version__
 from backend.config import settings
-from backend.generation.generator import classify_risk, generate_answer_stream, generate_comparison
+from backend.generation.generator import classify_risk, generate_comparison
 from backend.generation.llm_provider import (
     LLMError,
     active_model_name,
@@ -45,15 +45,7 @@ from backend.models import (
     SessionQueryRequest,
     SessionResponse,
 )
-from backend.pipeline import (
-    UNVERIFIED,
-    abstention_payload,
-    answer_question,
-    describe_question,
-    fallback_payload,
-    format_source,
-    verify_answer,
-)
+from backend.pipeline import answer_events, answer_question, format_source, verify_answer
 from backend.retrieval.retriever import VALID_JURISDICTIONS, aretrieve_full
 from backend.retrieval.vector_store import (
     get_collection_count,
@@ -402,7 +394,8 @@ async def query(body: QueryRequest, request: Request):
 async def query_stream(body: QueryRequest, request: Request):
     """Stream an answer as Server-Sent Events.
 
-    Events, in order: ``sources`` (passages and labels), ``token`` (answer text,
+    The events are the pipeline's own (:func:`backend.pipeline.answer_events`),
+    framed as SSE: ``sources`` (passages and labels), ``token`` (answer text,
     repeated), optionally ``notice`` (the answer is extractive or an abstention),
     then ``done`` (grounding, citations, confidence, timings, usage). An ``error``
     event replaces ``done`` if generation fails after text was already sent.
@@ -420,91 +413,40 @@ async def query_stream(body: QueryRequest, request: Request):
             for i in range(0, len(answer), 48):
                 yield _sse({"type": "token", "token": answer[i : i + 48]})
             yield _sse({
-                "type": "done", "cached": True, "processing_time_ms": int((time.perf_counter() - start) * 1000),
-                **{k: cached.get(k) for k in ("answer_mode", "notice", "confidence", "grounding", "citations", "timings_ms", "usage")},
+                "type": "done", **{k: cached.get(k) for k in _DONE_FIELDS},
+                "cached": True, "processing_time_ms": int((time.perf_counter() - start) * 1000),
             })
 
         return StreamingResponse(replay(), media_type="text/event-stream", headers=_SSE_HEADERS)
 
-    retrieval = await aretrieve_full(body.question, jurisdiction, body.top_k, with_trace=body.include_trace)
-    sources = retrieval.sources
-    if not sources:
+    events = answer_events(body.question, jurisdiction, body.top_k, include_trace=body.include_trace, stream=True)
+    first = await anext(events)
+    if not first["sources"]:
+        await events.aclose()
         raise HTTPException(
             status_code=404,
             detail="No documents are indexed for this jurisdiction. Try the 'all' filter.",
         )
-    labels = describe_question(body.question)
-    formatted = [format_source(s) for s in sources]
 
     async def event_generator():
-        timings = dict(retrieval.timings_ms)
-        yield _sse({"type": "sources", "sources": formatted, **labels, "trace": retrieval.trace})
-
-        result: dict = {"answer_mode": "generated", "notice": None, "usage": None}
-        answer = ""
-        if retrieval.abstain:
-            result.update(abstention_payload(retrieval))
-            answer = result["answer"]
-            yield _sse({"type": "notice", "answer_mode": "abstained", "message": result["notice"]})
-            yield _sse({"type": "token", "token": answer})
-            verification = dict(UNVERIFIED)
-        else:
-            usage: dict = {}
-            t0 = time.perf_counter()
-            first_token_ms = None
-            try:
-                if not llm_configured():
-                    raise LLMError("auth", missing_key_message())
-                async for token in generate_answer_stream(body.question, sources, jurisdiction, usage):
-                    if first_token_ms is None:
-                        first_token_ms = int((time.perf_counter() - t0) * 1000)
-                    answer += token
-                    yield _sse({"type": "token", "token": token})
-                result["usage"] = {"model": active_model_name(), **usage}
-            except Exception as e:  # noqa: BLE001 - reported to the client below
-                error = classify_llm_error(e)
-                logger.warning("stream_generation_failed", kind=error.kind, error=str(error)[:200])
-                if answer:
-                    # Text is already on screen: say it was cut short and stop.
-                    yield _sse({"type": "error", "kind": error.kind, "message": "The answer was interrupted. Please try again."})
-                    return
-                result.update(fallback_payload(body.question, sources, error))
-                answer = result["answer"]
-                yield _sse({"type": "notice", "answer_mode": "extractive", "kind": error.kind, "message": result["notice"]})
-                yield _sse({"type": "token", "token": answer})
-            timings["generate_ms"] = int((time.perf_counter() - t0) * 1000)
-            if first_token_ms is not None:
-                timings["first_token_ms"] = first_token_ms
-
-            if result["answer_mode"] == "generated":
-                t0 = time.perf_counter()
-                verification = await asyncio.to_thread(verify_answer, body.question, answer, sources, jurisdiction)
-                timings["verify_ms"] = int((time.perf_counter() - t0) * 1000)
-            else:
-                verification = dict(UNVERIFIED)
-
-        elapsed_ms = int((time.perf_counter() - start) * 1000)
-        yield _sse({
-            "type": "done", "cached": False, "processing_time_ms": elapsed_ms,
-            "answer_mode": result["answer_mode"], "notice": result["notice"],
-            "timings_ms": timings, "usage": result["usage"], **verification,
-        })
-        await _cache_set(key, {
-            "answer": answer, "sources": formatted, "jurisdiction_filter": jurisdiction,
-            "processing_time_ms": elapsed_ms, "timings_ms": timings, **labels, **result, **verification,
-        })
-        logger.info(
-            "stream_query_completed",
-            question=body.question[:80],
-            jurisdiction=jurisdiction,
-            answer_mode=result["answer_mode"],
-            groundedness=(verification.get("grounding") or {}).get("score"),
-            processing_time_ms=elapsed_ms,
-        )
+        yield _sse(first)
+        async for event in events:
+            if event["type"] != "done":
+                yield _sse(event)
+                continue
+            result = event["result"]
+            yield _sse({"type": "done", **{k: result.get(k) for k in _DONE_FIELDS}})
+            await _cache_set(key, result)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS)
 
 
+# What the closing SSE event carries: everything in the result that the
+# ``sources`` and ``token`` events have not already delivered.
+_DONE_FIELDS = (
+    "cached", "processing_time_ms", "answer_mode", "notice", "timings_ms", "usage",
+    "grounding", "citations", "confidence",
+)
 _SSE_HEADERS = {"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"}
 
 
