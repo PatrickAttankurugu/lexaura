@@ -1,0 +1,7 @@
+# The Vercel site is the static frontend only.
+/*
+!frontend
+!scripts
+scripts/*
+!scripts/write_frontend_config.mjs
+!vercel.json

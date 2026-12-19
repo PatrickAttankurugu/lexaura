@@ -43,3 +43,4 @@ qdrant_storage/
 .ruff_cache/
 .pytest_cache/
 .playwright-mcp/
+.env.local
