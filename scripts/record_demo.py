@@ -6,9 +6,10 @@ retrieval traces. Nothing here is hand-written: every response is produced by
 the same pipeline the API serves.
 
 Writes ``frontend/demo-data.json``. Each answered question spends one LLM call
-(seven in total with the comparison), so mind the free-tier quota.
+(seven in total with the comparison), about USD 0.10 on claude-sonnet-5-5.
 
     python scripts/record_demo.py
+    python scripts/record_demo.py --scorecard-only   # refresh only the embedded scorecard, no LLM calls
 """
 
 from __future__ import annotations
@@ -73,6 +74,14 @@ async def _record_compare(topic: str, jurisdictions: list[str]) -> dict | None:
     }
 
 
+def refresh_scorecard() -> None:
+    """Copy the current scorecard into the recording. No model, no index, no cost."""
+    data = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+    data["scorecard"] = json.loads(SCORECARD_PATH.read_text(encoding="utf-8"))
+    OUT_PATH.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    print(f"Refreshed the scorecard inside {OUT_PATH.relative_to(_ROOT)}; the recorded answers are unchanged.")
+
+
 async def main() -> None:
     from backend.pipeline import answer_question
     from backend.retrieval.vector_store import close_qdrant_client, get_corpus_stats
@@ -114,4 +123,7 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    if "--scorecard-only" in sys.argv:
+        refresh_scorecard()
+    else:
+        asyncio.run(main())

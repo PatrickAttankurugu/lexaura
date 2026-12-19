@@ -967,16 +967,16 @@ async function loadEval() {
     var html = '<div class="tiles">' + tile(pct(s.summary.passage_hit_at_k), 'Passage hit@' + k) + tile(s.summary.mrr.toFixed(2), 'MRR') +
       tile(pct(s.summary.out_of_scope_decline_rate), 'Out-of-scope declined') + tile(pct(s.summary.in_scope_answer_rate), 'In-scope answered') +
       (g && g.num_questions ? tile(pct(g.groundedness), 'Groundedness') + tile(pct(g.citation_precision), 'Citation precision') : '') + '</div>';
-    html += '<h3>Retrieval ablation</h3><p>' + r.num_questions + ' questions, each run through five retriever configurations. No language model is involved, so these numbers are reproducible. The highlighted row is what the app runs.</p>' +
+    html += '<h3>Retrieval ablation</h3><p>' + r.num_questions + ' questions, each run through ' + r.ablation.length + ' retriever configurations. No language model is involved, so these numbers are reproducible. The highlighted row is what the app runs.</p>' +
       '<div class="scroll-x"><table><thead><tr><th>Configuration</th><th class="n">Doc hit@1</th><th class="n">Doc hit@' + k + '</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th><th class="n">Latency</th></tr></thead><tbody>' +
       r.ablation.map(function (row) {
-        return '<tr class="' + (row.name === r.production_config ? 'prod' : '') + '"><td>' + h(row.name) + '</td><td class="n">' + pct(row.hit_at_1) + '</td><td class="n">' + pct(row.hit_at_k) + '</td><td class="n">' + pct(row.passage_hit_at_k) +
+        return '<tr class="' + (row.name === r.production_config ? 'prod' : '') + '"><td>' + h(row.name) + '</td><td class="n">' + pct(row.hit_at_1) + '</td><td class="n">' + pct(row.hit_at_k) + '</td><td class="n">' + pct(row.passage_hit_at_k) + (row.passage_hit_ci95 ? ' <small>(' + pct(row.passage_hit_ci95[0]) + ' to ' + pct(row.passage_hit_ci95[1]) + ')</small>' : '') +
           '<span class="mini"><i style="width:' + Math.round(row.passage_hit_at_k * 100) + '%"></i></span></td><td class="n">' + row.mrr.toFixed(3) + '</td><td class="n">' + row.mean_latency_ms + ' ms</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p><b>Doc hit</b>: an expected instrument is in the top ' + k + '. <b>Passage hit</b>: a returned passage is from an expected instrument and contains an expected fact, which is the stricter test. <b>MRR</b> is over the first passage hit.</p>';
+      '<p><b>Doc hit</b>: an expected instrument is in the top ' + k + '. <b>Passage hit</b>: a returned passage is from an expected instrument and contains an expected fact, which is the stricter test. <b>MRR</b> is over the first passage hit. The range after a passage hit rate is its 95% Wilson interval: the question set is small, so read the rates with it.</p>';
     var rh = s.retrieval_hard;
     if (rh) {
-      html += '<h3>Hard questions</h3><p>' + rh.num_questions + ' harder questions: multi-hop (two instruments needed), negation and exception, and paraphrases. Production configuration by type:</p>' +
+      html += '<h3>Hard questions</h3><p>' + rh.num_questions + ' harder questions: multi-hop (two instruments needed), negation and exception, and paraphrases. The app\'s configuration finds a passage with the expected fact for ' + pct(s.summary.hard_passage_hit_at_k) + ' of them. By type:</p>' +
         '<div class="scroll-x"><table><thead><tr><th>Type</th><th class="n">Questions</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th></tr></thead><tbody>' +
         Object.keys(rh.by_type).map(function (t) { var v = rh.by_type[t]; return '<tr><td>' + h(t.replace('_', ' ')) + '</td><td class="n">' + v.questions + '</td><td class="n">' + pct(v.passage_hit_at_k) + '</td><td class="n">' + v.mrr.toFixed(3) + '</td></tr>'; }).join('') +
         '</tbody></table></div>';
@@ -989,7 +989,8 @@ async function loadEval() {
       '</tbody></table></div><p>' + h(a.note) + '</p>';
     html += '<h3>Generation</h3>';
     if (g && g.num_questions) {
-      html += '<p>' + g.num_questions + ' questions answered by <code>' + h(g.model) + '</code> on ' + g.generated_at.slice(0, 10) + (g.stopped_early ? '. The run stopped early: ' + h(g.stopped_early) : '') + '.</p>' +
+      html += '<p>' + g.num_questions + ' questions answered by <code>' + h(g.model) + '</code> on ' + g.generated_at.slice(0, 10) + (g.stopped_early ? '. The run stopped early: ' + h(g.stopped_early) : '') + '.' +
+        (g.generated_at.slice(0, 10) !== s.generated_at.slice(0, 10) ? ' These numbers are carried over from that run; the retrieval sections above were measured again on ' + s.generated_at.slice(0, 10) + ' without calling the model.' : '') + '</p>' +
         '<div class="scroll-x"><table><tbody>' +
         '<tr><td>Groundedness: weighted share of claims supported by the passages</td><td class="n">' + pct(g.groundedness) + '</td></tr>' +
         '<tr><td>Citation coverage: claims carrying a citation</td><td class="n">' + pct(g.citation_coverage) + '</td></tr>' +
