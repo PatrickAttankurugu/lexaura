@@ -18,12 +18,13 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
-      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash-lite}
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
       # Spend protection for the public demo: per-IP limits on LLM endpoints and
       # a server-wide daily cap on LLM calls. Past the cap, answers are quoted
       # passages until midnight UTC.
       - RATE_LIMIT_LLM=${RATE_LIMIT_LLM:-10/minute;100/day}
       - LLM_DAILY_CAP=${LLM_DAILY_CAP:-500}
+      - INCLUDE_SYNTHETIC=${INCLUDE_SYNTHETIC:-true}
       - ADMIN_API_KEY=${ADMIN_API_KEY:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
       - QDRANT_PATH=
