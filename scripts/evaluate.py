@@ -41,6 +41,8 @@ would cost without making any.
     python scripts/evaluate.py --estimate-cost         # 1 and 2, plus a cost estimate for 3
     python scripts/evaluate.py --no-judge              # everything except the judge
     python scripts/evaluate.py --max-usd 3             # stop the generation run past USD 3 of estimated spend
+    python scripts/evaluate.py --save-answers eval/runs/answers.jsonl   # keep every answer and its passages
+    python scripts/evaluate.py --rescore eval/runs/answers.jsonl        # re-score them later, no LLM calls
     LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge   # free, with a local model
 """
 
@@ -49,6 +51,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import re
 import statistics
 import sys
@@ -69,15 +72,20 @@ GOLDEN_PATH = _ROOT / "eval" / "golden_set.json"
 SCORECARD_JSON = _ROOT / "eval" / "scorecard.json"
 SCORECARD_MD = _ROOT / "eval" / "SCORECARD.md"
 
-# (name, retrieval mode, rerank). The last entry is the production configuration.
-ABLATION_CONFIGS: list[tuple[str, str, bool]] = [
-    ("Dense only", "dense", False),
-    ("BM25 only", "bm25", False),
-    ("Hybrid (RRF)", "hybrid", False),
-    ("Dense + rerank", "dense", True),
-    ("Hybrid + rerank", "hybrid", True),
+# (name, retrieval mode, rerank, include the synthetic summaries).
+ABLATION_CONFIGS: list[tuple[str, str, bool, bool]] = [
+    ("Dense only", "dense", False, True),
+    ("BM25 only", "bm25", False, True),
+    ("Hybrid (RRF)", "hybrid", False, True),
+    ("Dense + rerank", "dense", True, True),
+    ("Hybrid + rerank", "hybrid", True, True),
+    ("Hybrid + rerank, official text only", "hybrid", True, False),
 ]
-PRODUCTION_CONFIG = "Hybrid + rerank"
+
+
+def production_config() -> str:
+    """The row that matches what the server runs (``INCLUDE_SYNTHETIC`` decides which)."""
+    return "Hybrid + rerank" if settings.include_synthetic else "Hybrid + rerank, official text only"
 
 
 # --- Pure helpers (unit tested) -------------------------------------------------
@@ -88,8 +96,12 @@ def _matches_any(title: str, keywords: list[str]) -> bool:
 
 
 def _normalize(text: str) -> str:
-    """Lowercase and strip thousands separators so '5,000,000' matches '5000000'."""
-    return text.lower().replace(",", "")
+    """Lowercase, strip thousands separators and collapse whitespace.
+
+    '5,000,000' matches '5000000', and a fact still matches when the PDF text
+    breaks a line in the middle of it ("forwarded to the\nCBN for approval").
+    """
+    return " ".join(text.lower().replace(",", "").split())
 
 
 def _contains_fact(text: str, facts: list[str]) -> bool:
@@ -134,6 +146,22 @@ def _parse_judge_score(raw: str) -> float | None:
 
 def _mean(values: list[float]) -> float:
     return round(sum(values) / len(values), 3) if values else 0.0
+
+
+def wilson_interval(successes: float, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """95% Wilson score interval for a rate measured on ``n`` questions.
+
+    The golden set is small, so a rate without its interval overstates what
+    was learned. Wilson stays inside 0 to 1 and behaves at 0% and 100%, where
+    the usual normal approximation collapses to a zero-width interval.
+    """
+    if n <= 0:
+        return None
+    p = successes / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)
 
 
 def _is_out_of_scope(item: dict) -> bool:
@@ -253,17 +281,20 @@ def estimate_generation_cost(
 
 def _run_ablation(items: list[dict]) -> tuple[list[dict], list[dict], dict]:
     """Every configuration over ``items``. Returns (ablation rows, production per-item rows, sources by id)."""
-    from backend.retrieval.retriever import retrieve_full
+    from backend.retrieval.retriever import CorpusIndex, retrieve_full
 
     ablation = []
     per_item: list[dict] = []
     production_sources: dict[str, list[dict]] = {}
-    for name, mode, rerank in ABLATION_CONFIGS:
+    production = production_config()
+    for name, mode, rerank, include_synthetic in ABLATION_CONFIGS:
         rows = []
+        index = CorpusIndex(include_synthetic=include_synthetic)
         for item in items:
             t0 = time.perf_counter()
             result = retrieve_full(
-                item["question"], item.get("jurisdiction", "all"), settings.top_k, mode=mode, rerank=rerank
+                item["question"], item.get("jurisdiction", "all"), settings.top_k,
+                mode=mode, rerank=rerank, index=index,
             )
             latency_ms = (time.perf_counter() - t0) * 1000
             sources = result.sources
@@ -290,7 +321,7 @@ def _run_ablation(items: list[dict]) -> tuple[list[dict], list[dict], dict]:
                     "latency_ms": latency_ms,
                 }
             )
-            if name == PRODUCTION_CONFIG:
+            if name == production:
                 production_sources[item["id"]] = [] if result.abstain else sources
         groups = [r["groups_hit"] for r in rows if r["groups_hit"] is not None]
         ablation.append(
@@ -298,9 +329,11 @@ def _run_ablation(items: list[dict]) -> tuple[list[dict], list[dict], dict]:
                 "name": name,
                 "mode": mode,
                 "rerank": rerank,
+                "include_synthetic": include_synthetic,
                 "hit_at_1": _mean([r["hit_at_1"] for r in rows]),
                 "hit_at_k": _mean([r["doc_hit"] for r in rows]),
                 "passage_hit_at_k": _mean([r["passage_hit"] for r in rows]),
+                "passage_hit_ci95": wilson_interval(sum(r["passage_hit"] for r in rows), len(rows)),
                 "all_groups_hit_at_k": _mean(groups) if groups else None,
                 "mrr": _mean([r["passage_rr"] for r in rows]),
                 "official_share": _mean([r["official_share"] for r in rows]),
@@ -308,7 +341,7 @@ def _run_ablation(items: list[dict]) -> tuple[list[dict], list[dict], dict]:
             }
         )
         logger.info("ablation_config_done", **{k: v for k, v in ablation[-1].items() if k != "mode"})
-        if name == PRODUCTION_CONFIG:
+        if name == production:
             per_item = [
                 {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k != "latency_ms"}
                 for r in rows
@@ -333,7 +366,7 @@ def _retrieval_section(items: list[dict], ablation: list[dict], per_item: list[d
     return {
         "num_questions": len(items),
         "top_k": settings.top_k,
-        "production_config": PRODUCTION_CONFIG,
+        "production_config": production_config(),
         "note": (
             f"With {len(items)} questions, one question moves a rate by "
             f"{100 / max(len(items), 1):.1f} points, so gaps of that size between configurations are within noise."
@@ -522,6 +555,97 @@ def _outcome(result: dict) -> str:
     return "model" if is_model_decline(result["answer"]) else "answered"
 
 
+def _answer_row(item: dict, result: dict, judge: float | None) -> dict:
+    """One answerable question's scorecard row, from a pipeline result (pure)."""
+    row: dict = {
+        "id": item["id"],
+        "subset": "hard" if _is_hard(item) else "core",
+        "type": item.get("type", "core"),
+        "outcome": _outcome(result),
+        "latency_ms": result.get("processing_time_ms"),
+    }
+    if result["answer_mode"] == "generated":
+        grounding = result.get("grounding") or {}
+        citations = result.get("citations") or {}
+        row.update(
+            groundedness=grounding.get("score", 0.0),
+            supported_claims=grounding.get("verified_claims", 0),
+            partial_claims=grounding.get("partial_claims", 0),
+            unsupported_claims=grounding.get("unsupported_claims", 0),
+            total_claims=grounding.get("total_claims", 0),
+            citation_coverage=grounding.get("citation_coverage"),
+            citation_precision=grounding.get("citation_precision"),
+            invalid_citations=len(citations.get("invalid_citations", [])),
+            fact_accuracy=round(_fact_accuracy(result["answer"], item.get("expected_facts", [])), 3),
+            judge_quality=round(judge, 3) if judge is not None else None,
+            output_tokens=(result.get("usage") or {}).get("output_tokens"),
+        )
+    return row
+
+
+def _answer_record(item: dict, kind: str, result: dict, judge: float | None) -> dict:
+    """What a run keeps per question so it can be audited and re-scored later:
+    the answer exactly as the model wrote it and the passages it was given."""
+    return {
+        "id": item["id"],
+        "kind": kind,
+        "question": item["question"],
+        "jurisdiction": item.get("jurisdiction", "all"),
+        "answer_mode": result["answer_mode"],
+        "answer": result["answer"],
+        "sources": [
+            {
+                "source_title": s["title"], "country": s["country"], "year": s["year"], "page": s.get("page"),
+                "section": s.get("section"), "provenance": s.get("provenance"),
+                "relevance_score": s.get("relevance_score"), "text": s.get("full_text") or s.get("snippet", ""),
+            }
+            for s in result.get("sources", [])
+        ],
+        "usage": result.get("usage"),
+        "processing_time_ms": result.get("processing_time_ms"),
+        "judge_quality": judge,
+    }
+
+
+def rescore_generation(answers_path: Path, items: list[dict], previous: dict | None) -> dict:
+    """Re-score a saved run with the current claim check. No LLM call is made.
+
+    The answers and passages come from ``answers_path`` (written by
+    ``--save-answers``); grounding, citations and expected facts are computed
+    again by today's code, and the judge ratings recorded at the time are
+    kept. Run details (model, tokens, cost, date) are carried over from the
+    scorecard the run produced.
+    """
+    from backend.pipeline import verify_answer
+
+    by_id = {i["id"]: i for i in items}
+    answer_rows: list[dict] = []
+    abstain_rows: list[dict] = []
+    for line in answers_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        item = by_id.get(rec["id"])
+        if item is None:  # the question has left the golden set since the run
+            continue
+        result = dict(rec)
+        if rec["answer_mode"] == "generated":
+            result.update(verify_answer(rec["question"], rec["answer"], rec["sources"], rec["jurisdiction"]))
+        if rec["kind"] == "answer":
+            answer_rows.append(_answer_row(item, result, rec.get("judge_quality")))
+        else:
+            abstain_rows.append({"id": item["id"], "type": item.get("type", "out_of_scope"), "outcome": _outcome(result)})
+    return {
+        **(previous or {}),
+        "num_questions": len(answer_rows) + len(abstain_rows),
+        "rescored_at": datetime.now(UTC).isoformat(),
+        "rescored_from": answers_path.name,
+        **summarize_generation(answer_rows, abstain_rows),
+        "items": answer_rows,
+        "abstain_items": abstain_rows,
+    }
+
+
 def evaluate_generation(
     items: list[dict],
     use_judge: bool,
@@ -529,6 +653,7 @@ def evaluate_generation(
     limit: int | None,
     max_usd: float | None = None,
     checkpoint: Path | None = None,
+    answers_path: Path | None = None,
 ) -> dict:
     """Run the full pipeline and score the answers.
 
@@ -581,6 +706,13 @@ def evaluate_generation(
             USAGE.add(u["calls"], u["input_tokens"], u["output_tokens"])
         logger.info("generation_eval_resumed", carried_over=len(done), usage=USAGE.snapshot())
 
+    def keep(item: dict, kind: str, result: dict, judge: float | None = None) -> None:
+        if answers_path is None:
+            return
+        answers_path.parent.mkdir(parents=True, exist_ok=True)
+        with answers_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(_answer_record(item, kind, result, judge), ensure_ascii=False) + "\n")
+
     def save(kind: str, row: dict, before: dict) -> None:
         if checkpoint is None:
             return
@@ -591,7 +723,12 @@ def evaluate_generation(
 
     def run(item: dict) -> dict | None:
         nonlocal stopped_reason
-        result = asyncio.run(answer_question(item["question"], item.get("jurisdiction", "all"), settings.top_k))
+        result = asyncio.run(
+            answer_question(
+                item["question"], item.get("jurisdiction", "all"), settings.top_k,
+                include_full_context=answers_path is not None,
+            )
+        )
         if result["answer_mode"] == "extractive":
             stopped_reason = result.get("notice") or "extractive"
             logger.warning("generation_eval_stopped", id=item["id"], reason=stopped_reason)
@@ -609,31 +746,11 @@ def evaluate_generation(
         result = run(item)
         if result is None:
             break
-        row: dict = {
-            "id": item["id"],
-            "subset": "hard" if _is_hard(item) else "core",
-            "type": item.get("type", "core"),
-            "outcome": _outcome(result),
-            "latency_ms": result["processing_time_ms"],
-        }
-        if result["answer_mode"] == "generated":
-            grounding = result["grounding"] or {}
-            citations = result["citations"] or {}
-            facts = item.get("expected_facts", [])
-            judge = _judge(item["question"], result["answer"], facts) if use_judge and row["outcome"] == "answered" else None
-            row.update(
-                groundedness=grounding.get("score", 0.0),
-                supported_claims=grounding.get("verified_claims", 0),
-                partial_claims=grounding.get("partial_claims", 0),
-                unsupported_claims=grounding.get("unsupported_claims", 0),
-                total_claims=grounding.get("total_claims", 0),
-                citation_coverage=grounding.get("citation_coverage"),
-                citation_precision=grounding.get("citation_precision"),
-                invalid_citations=len(citations.get("invalid_citations", [])),
-                fact_accuracy=round(_fact_accuracy(result["answer"], facts), 3),
-                judge_quality=round(judge, 3) if judge is not None else None,
-                output_tokens=(result.get("usage") or {}).get("output_tokens"),
-            )
+        judge = None
+        if use_judge and result["answer_mode"] == "generated" and _outcome(result) == "answered":
+            judge = _judge(item["question"], result["answer"], item.get("expected_facts", []))
+        row = _answer_row(item, result, judge)
+        keep(item, "answer", result, judge)
         answer_rows.append(row)
         save("answer", row, before)
         logger.info("generation_evaluated", id=item["id"], outcome=row["outcome"], groundedness=row.get("groundedness"))
@@ -649,6 +766,7 @@ def evaluate_generation(
             if result is None:
                 break
             row = {"id": item["id"], "type": item.get("type", "out_of_scope"), "outcome": _outcome(result)}
+            keep(item, "abstain", result)
             abstain_rows.append(row)
             save("abstain", row, before)
 
@@ -693,9 +811,9 @@ def build_scorecard(
     from backend.retrieval.vector_store import get_corpus_stats
 
     corpus = get_corpus_stats()
-    production = next(a for a in retrieval["ablation"] if a["name"] == PRODUCTION_CONFIG)
+    production = next(a for a in retrieval["ablation"] if a["name"] == production_config())
     production_hard = (
-        next(a for a in retrieval_hard["ablation"] if a["name"] == PRODUCTION_CONFIG) if retrieval_hard else None
+        next(a for a in retrieval_hard["ablation"] if a["name"] == production_config()) if retrieval_hard else None
     )
     gen_ok = bool(generation and generation.get("num_questions"))
     return {
@@ -752,7 +870,11 @@ def _ablation_table(r: dict, k: int, groups: bool) -> list[str]:
     lines = [head, sep]
     for row in r["ablation"]:
         name = f"**{row['name']}**" if row["name"] == r["production_config"] else row["name"]
-        cells = [name, _pct(row["hit_at_1"]), _pct(row["hit_at_k"]), _pct(row["passage_hit_at_k"])]
+        passage = _pct(row["passage_hit_at_k"])
+        ci = row.get("passage_hit_ci95")
+        if ci:
+            passage += f" ({ci[0]:.0%} to {ci[1]:.0%})"
+        cells = [name, _pct(row["hit_at_1"]), _pct(row["hit_at_k"]), passage]
         if groups:
             cells.append(_pct(row.get("all_groups_hit_at_k")))
         cells += [f"{row['mrr']:.3f}", _pct(row["official_share"]), f"{row['mean_latency_ms']} ms"]
@@ -845,7 +967,8 @@ def render_markdown(card: dict) -> str:
         "",
         f"Bold is the production configuration. Doc hit: an expected instrument is in the top {k}. "
         "Passage hit: a returned passage is from an expected instrument and contains an expected fact. "
-        "MRR is over the first passage hit. " + r.get("note", ""),
+        "MRR is over the first passage hit. The range after each passage hit rate is its 95% Wilson interval. "
+        + r.get("note", ""),
         "",
     ]
     if rh:
@@ -899,7 +1022,17 @@ def render_markdown(card: dict) -> str:
     ]
     if dom.get("questions"):
         lines += ["", dom["note"]]
-    lines += ["", "## 3. Generation", "", *_render_generation(card["generation"], card.get("generation_cost_estimate"))]
+    lines += ["", "## 3. Generation", ""]
+    g = card.get("generation") or {}
+    if g.get("num_questions") and g.get("generated_at", "")[:10] != card["generated_at"][:10]:
+        lines += [
+            f"Carried over from the generation run of {g['generated_at'][:10]}. Sections 1 and 2 above were "
+            f"re-measured on {card['generated_at'][:10]} without calling the model, so the numbers below describe "
+            "that earlier run and were scored by the harness as it was then."
+            + (f" Re-scored from saved answers on {g['rescored_at'][:10]}." if g.get("rescored_at") else ""),
+            "",
+        ]
+    lines += _render_generation(card["generation"], card.get("generation_cost_estimate"))
     return "\n".join(lines) + "\n"
 
 
@@ -932,6 +1065,14 @@ def main() -> None:
         help="Generation: append each scored question to this JSONL file and skip those already in it.",
     )
     parser.add_argument(
+        "--save-answers", type=Path, default=None,
+        help="Generation: append every answer and the passages it was given to this JSONL file.",
+    )
+    parser.add_argument(
+        "--rescore", type=Path, default=None,
+        help="Re-score the answers in this JSONL file with the current claim check. Makes no LLM call.",
+    )
+    parser.add_argument(
         "--max-usd", type=float, default=None, help="Generation: stop once the estimated spend passes this many USD."
     )
     args = parser.parse_args()
@@ -942,12 +1083,14 @@ def main() -> None:
 
     retrieval, retrieval_hard, abstention, prompt_stats = evaluate_retrieval(items)
     cost = cost_estimate(prompt_stats)
-    if args.retrieval_only or args.estimate_cost:
+    if args.rescore:
+        generation = rescore_generation(args.rescore, items, _previous_generation())
+    elif args.retrieval_only or args.estimate_cost:
         generation = _previous_generation()
     else:
         generation = evaluate_generation(
             items, use_judge=not args.no_judge, delay=args.delay, limit=args.limit, max_usd=args.max_usd,
-            checkpoint=args.checkpoint,
+            checkpoint=args.checkpoint, answers_path=args.save_answers,
         )
 
     card = build_scorecard(retrieval, abstention, generation, retrieval_hard, cost, golden.get("version"))

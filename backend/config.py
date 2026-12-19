@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     rerank_enabled: bool = True
     # Candidates taken from each first-stage retriever before fusion.
     fetch_k: int = 30
+    # The corpus holds 13 hand-written summaries (provenance "synthetic_fallback")
+    # beside the official instruments. False keeps them out of retrieval, so
+    # answers and the claim check rest on official text only.
+    include_synthetic: bool = True
+    # Fused candidates the cross-encoder rereads. Its cost is linear in this.
+    rerank_pool: int = 20
     # Reciprocal Rank Fusion constant. 60 is the value from the original paper.
     rrf_k: int = 60
     # Abstain when the best reranked passage scores below this (0 disables).

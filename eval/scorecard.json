@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T13:08:58.334096+00:00",
+  "generated_at": "2026-12-19T20:34:27.309982+00:00",
   "version": "4.0",
   "golden_set_version": "4.0",
   "corpus": {
@@ -23,8 +23,8 @@
     "hit_at_k": 1.0,
     "passage_hit_at_k": 1.0,
     "mrr": 0.923,
-    "hard_passage_hit_at_k": 0.375,
-    "hard_mrr": 0.255,
+    "hard_passage_hit_at_k": 0.5,
+    "hard_mrr": 0.349,
     "hard_all_groups_hit_at_k": 0.75,
     "out_of_scope_decline_rate": 0.875,
     "in_scope_answer_rate": 1.0,
@@ -44,61 +44,103 @@
         "name": "Dense only",
         "mode": "dense",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.9,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 0.967,
+        "passage_hit_ci95": [
+          0.833,
+          0.994
+        ],
         "all_groups_hit_at_k": null,
         "mrr": 0.862,
         "official_share": 0.747,
-        "mean_latency_ms": 154
+        "mean_latency_ms": 141
       },
       {
         "name": "BM25 only",
         "mode": "bm25",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.967,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 0.933,
+        "passage_hit_ci95": [
+          0.787,
+          0.982
+        ],
         "all_groups_hit_at_k": null,
         "mrr": 0.84,
         "official_share": 0.76,
-        "mean_latency_ms": 9
+        "mean_latency_ms": 6
       },
       {
         "name": "Hybrid (RRF)",
         "mode": "hybrid",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.933,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 1.0,
+        "passage_hit_ci95": [
+          0.886,
+          1.0
+        ],
         "all_groups_hit_at_k": null,
         "mrr": 0.933,
         "official_share": 0.747,
-        "mean_latency_ms": 158
+        "mean_latency_ms": 143
       },
       {
         "name": "Dense + rerank",
         "mode": "dense",
         "rerank": true,
+        "include_synthetic": true,
         "hit_at_1": 0.933,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 1.0,
+        "passage_hit_ci95": [
+          0.886,
+          1.0
+        ],
         "all_groups_hit_at_k": null,
         "mrr": 0.95,
         "official_share": 0.713,
-        "mean_latency_ms": 3243
+        "mean_latency_ms": 909
       },
       {
         "name": "Hybrid + rerank",
         "mode": "hybrid",
         "rerank": true,
+        "include_synthetic": true,
         "hit_at_1": 0.933,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 1.0,
+        "passage_hit_ci95": [
+          0.886,
+          1.0
+        ],
         "all_groups_hit_at_k": null,
         "mrr": 0.923,
         "official_share": 0.713,
-        "mean_latency_ms": 2727
+        "mean_latency_ms": 991
+      },
+      {
+        "name": "Hybrid + rerank, official text only",
+        "mode": "hybrid",
+        "rerank": true,
+        "include_synthetic": false,
+        "hit_at_1": 0.733,
+        "hit_at_k": 0.867,
+        "passage_hit_at_k": 0.767,
+        "passage_hit_ci95": [
+          0.591,
+          0.882
+        ],
+        "all_groups_hit_at_k": null,
+        "mrr": 0.68,
+        "official_share": 1.0,
+        "mean_latency_ms": 1198
       }
     ],
     "by_type": {
@@ -511,23 +553,33 @@
         "name": "Dense only",
         "mode": "dense",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.688,
         "hit_at_k": 1.0,
         "passage_hit_at_k": 0.312,
+        "passage_hit_ci95": [
+          0.142,
+          0.556
+        ],
         "all_groups_hit_at_k": 0.875,
         "mrr": 0.193,
         "official_share": 0.925,
-        "mean_latency_ms": 129
+        "mean_latency_ms": 131
       },
       {
         "name": "BM25 only",
         "mode": "bm25",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.75,
         "hit_at_k": 1.0,
-        "passage_hit_at_k": 0.25,
+        "passage_hit_at_k": 0.312,
+        "passage_hit_ci95": [
+          0.142,
+          0.556
+        ],
         "all_groups_hit_at_k": 0.125,
-        "mrr": 0.172,
+        "mrr": 0.203,
         "official_share": 0.913,
         "mean_latency_ms": 7
       },
@@ -535,37 +587,69 @@
         "name": "Hybrid (RRF)",
         "mode": "hybrid",
         "rerank": false,
+        "include_synthetic": true,
         "hit_at_1": 0.75,
         "hit_at_k": 1.0,
-        "passage_hit_at_k": 0.375,
+        "passage_hit_at_k": 0.438,
+        "passage_hit_ci95": [
+          0.231,
+          0.668
+        ],
         "all_groups_hit_at_k": 0.75,
-        "mrr": 0.172,
+        "mrr": 0.187,
         "official_share": 0.925,
-        "mean_latency_ms": 138
+        "mean_latency_ms": 139
       },
       {
         "name": "Dense + rerank",
         "mode": "dense",
         "rerank": true,
+        "include_synthetic": true,
         "hit_at_1": 0.75,
         "hit_at_k": 1.0,
-        "passage_hit_at_k": 0.312,
+        "passage_hit_at_k": 0.375,
+        "passage_hit_ci95": [
+          0.185,
+          0.614
+        ],
         "all_groups_hit_at_k": 0.75,
-        "mrr": 0.25,
+        "mrr": 0.281,
         "official_share": 0.875,
-        "mean_latency_ms": 2562
+        "mean_latency_ms": 1000
       },
       {
         "name": "Hybrid + rerank",
         "mode": "hybrid",
         "rerank": true,
+        "include_synthetic": true,
         "hit_at_1": 0.625,
         "hit_at_k": 1.0,
-        "passage_hit_at_k": 0.375,
+        "passage_hit_at_k": 0.5,
+        "passage_hit_ci95": [
+          0.28,
+          0.72
+        ],
         "all_groups_hit_at_k": 0.75,
-        "mrr": 0.255,
+        "mrr": 0.349,
         "official_share": 0.913,
-        "mean_latency_ms": 3006
+        "mean_latency_ms": 1118
+      },
+      {
+        "name": "Hybrid + rerank, official text only",
+        "mode": "hybrid",
+        "rerank": true,
+        "include_synthetic": false,
+        "hit_at_1": 0.688,
+        "hit_at_k": 1.0,
+        "passage_hit_at_k": 0.5,
+        "passage_hit_ci95": [
+          0.28,
+          0.72
+        ],
+        "all_groups_hit_at_k": 0.75,
+        "mrr": 0.349,
+        "official_share": 1.0,
+        "mean_latency_ms": 1237
       }
     ],
     "by_type": {
@@ -576,8 +660,8 @@
       },
       "negation": {
         "questions": 6,
-        "passage_hit_at_k": 0.5,
-        "mrr": 0.389
+        "passage_hit_at_k": 0.833,
+        "mrr": 0.639
       },
       "paraphrase": {
         "questions": 2,
@@ -697,8 +781,8 @@
         "doc_hit": 1.0,
         "hit_at_1": 1.0,
         "doc_rr": 1.0,
-        "passage_hit": 0.0,
-        "passage_rr": 0.0,
+        "passage_hit": 1.0,
+        "passage_rr": 1.0,
         "groups_hit": null,
         "official_share": 0.8,
         "top_score": 0.999
@@ -723,8 +807,8 @@
         "doc_hit": 1.0,
         "hit_at_1": 1.0,
         "doc_rr": 1.0,
-        "passage_hit": 0.0,
-        "passage_rr": 0.0,
+        "passage_hit": 1.0,
+        "passage_rr": 0.5,
         "groups_hit": null,
         "official_share": 0.8,
         "top_score": 0.973

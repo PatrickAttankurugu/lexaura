@@ -1,19 +1,15 @@
 # LEXAURA: working notes for coding agents
 
 LEXAURA answers compliance questions about African financial regulation (Nigeria, Ghana, Kenya,
-South Africa, FATF) with cited, verified answers. It is a portfolio project. The headline is AI
-engineering depth: hybrid retrieval, reranking, abstention, inline citations, a claim-by-claim
-grounding check, and an evaluation scorecard with real measured numbers.
-
-History: `docs/superpowers/specs/2026-06-21-lexaura-2.0-design.md` (2.0 design) and
-`docs/superpowers/plans/2026-11-22-lexaura-3.0-audit-and-plan.md` (3.0 audit and plan).
+South Africa, FATF) with cited, verified answers: hybrid retrieval, reranking, abstention, inline
+citations, a claim-by-claim grounding check, and an evaluation scorecard with measured numbers.
 
 ## Layout
 
 ```
 backend/
   main.py              FastAPI routes only: validation, rate limits, cache, SSE framing, health
-  pipeline.py          The answer pipeline every entry point shares
+  pipeline.py          answer_events: the one generator that orders the stages for every entry point
   config.py            Settings (environment variables)
   models.py            API request and response models
   mcp_server.py        The same pipeline as MCP tools
@@ -46,10 +42,12 @@ uvicorn backend.main:app --port 8000
 
 pytest                                   # fast: models are faked in tests/conftest.py
 ruff check backend scripts tests
-python scripts/evaluate.py --estimate-cost    # ablation + abstention + cost estimate, no LLM calls
-python scripts/evaluate.py --max-usd 3                      # generation eval on Claude (paid, needs ANTHROPIC_API_KEY)
+python scripts/evaluate.py --retrieval-only   # ablation + abstention + cost estimate, no LLM calls
+python scripts/evaluate.py --max-usd 3 --save-answers eval/runs/answers.jsonl   # generation eval on Claude (paid)
+python scripts/evaluate.py --rescore eval/runs/answers.jsonl                    # re-score saved answers, no LLM calls
 LLM_PROVIDER=ollama python scripts/evaluate.py --no-judge   # generation eval on a free local model
 python scripts/record_demo.py                 # refresh frontend/demo-data.json (7 LLM calls)
+python scripts/record_demo.py --scorecard-only   # refresh only its embedded scorecard (no LLM calls)
 ```
 
 Embedded Qdrant allows one process at a time on `.qdrant_local`. Stop the server before running
@@ -57,12 +55,16 @@ Embedded Qdrant allows one process at a time on `.qdrant_local`. Stop the server
 
 ## Rules that must hold
 
-1. **One pipeline.** REST, SSE, compare, MCP and the evaluation all go through `backend/pipeline.py`
-   and `retrieve_full`. Do not add a second path: the scorecard must describe what users hit.
+1. **One pipeline.** REST, SSE, upload mode, MCP and the evaluation all drain
+   `backend.pipeline.answer_events`; compare shares `retrieve_full` and `verify_answer`. Do not order
+   the stages anywhere else: the scorecard must describe what users hit.
 2. **Answers come from passages.** The prompt never tells the model what it "knows" and never
    contains real-looking example figures. Every factual sentence carries an `[n]` citation.
 3. **Numbers are measured.** Nothing goes in the README or the UI as a metric unless
-   `scripts/evaluate.py` produced it. If a result is unflattering, report it.
+   `scripts/evaluate.py` produced it. If a result is unflattering, report it. `tests/test_docs.py`
+   fails when the README and `eval/scorecard.json` disagree, so update both together, then run
+   `python scripts/record_demo.py --scorecard-only`. A change to the scorer needs a fresh measurement:
+   the generation section is carried over, with its date, until a paid run replaces it.
 4. **Synthetic text is always labelled.** `provenance` is `official_document` or
    `synthetic_fallback` from ingestion through to the UI badge and the prompt.
 5. **Failures are visible.** An LLM error becomes an extractive answer or a typed error event. It

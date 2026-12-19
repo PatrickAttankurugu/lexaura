@@ -190,7 +190,7 @@ def test_query_503_while_ingesting(client):
 # --- /api/query/stream --------------------------------------------------------------
 
 def _stream_of(*chunks, error=None):
-    async def _gen(question, sources, jurisdiction, usage=None):
+    async def _gen(question, sources, jurisdiction, usage=None, system_prompt=None):
         for chunk in chunks:
             yield chunk
         if error:
@@ -201,9 +201,9 @@ def _stream_of(*chunks, error=None):
     return _gen
 
 
-@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
 def test_stream_emits_sources_tokens_then_done(mock_retrieve, client, monkeypatch):
-    monkeypatch.setattr("backend.main.generate_answer_stream", _stream_of(GOOD_ANSWER[:60], GOOD_ANSWER[60:]))
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", _stream_of(GOOD_ANSWER[:60], GOOD_ANSWER[60:]))
     events = _sse_events(client.post("/api/query/stream", json={"question": "What are KYC requirements?"}))
     assert [e["type"] for e in events] == ["sources", "token", "token", "done"]
     assert len(events[0]["sources"]) == 2
@@ -214,10 +214,10 @@ def test_stream_emits_sources_tokens_then_done(mock_retrieve, client, monkeypatc
     assert "first_token_ms" in done["timings_ms"]
 
 
-@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
 def test_stream_llm_failure_before_any_text_becomes_extractive_answer(mock_retrieve, client, monkeypatch):
     """The 2.0 bug: a quota error ended the stream cleanly with an empty answer."""
-    monkeypatch.setattr("backend.main.generate_answer_stream", _stream_of(error=LLMError("rate_limit", "429")))
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", _stream_of(error=LLMError("rate_limit", "429")))
     events = _sse_events(client.post("/api/query/stream", json={"question": "STR deadline NFIU?"}))
     types = [e["type"] for e in events]
     assert types == ["sources", "notice", "token", "done"]
@@ -226,27 +226,27 @@ def test_stream_llm_failure_before_any_text_becomes_extractive_answer(mock_retri
     assert events[-1]["answer_mode"] == "extractive"
 
 
-@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
 def test_stream_llm_failure_mid_answer_emits_error_event(mock_retrieve, client, monkeypatch):
-    monkeypatch.setattr("backend.main.generate_answer_stream", _stream_of("Partial text", error=LLMError("unavailable", "503")))
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", _stream_of("Partial text", error=LLMError("unavailable", "503")))
     events = _sse_events(client.post("/api/query/stream", json={"question": "KYC?"}))
     assert [e["type"] for e in events] == ["sources", "token", "error"]
     assert events[-1]["kind"] == "unavailable"
 
 
-@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval(abstain=True))
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval(abstain=True))
 def test_stream_abstains(mock_retrieve, client, monkeypatch):
     called = []
-    monkeypatch.setattr("backend.main.generate_answer_stream", lambda *a, **k: called.append(1))
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", lambda *a, **k: called.append(1))
     events = _sse_events(client.post("/api/query/stream", json={"question": "How do I bake bread?"}))
     assert [e["type"] for e in events] == ["sources", "notice", "token", "done"]
     assert events[-1]["answer_mode"] == "abstained"
     assert not called
 
 
-@patch("backend.main.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
 def test_stream_second_request_is_served_from_cache(mock_retrieve, client, monkeypatch):
-    monkeypatch.setattr("backend.main.generate_answer_stream", _stream_of(GOOD_ANSWER))
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", _stream_of(GOOD_ANSWER))
     body = {"question": "What are KYC requirements?"}
     client.post("/api/query/stream", json=body)
     events = _sse_events(client.post("/api/query/stream", json=body))
@@ -412,3 +412,30 @@ def test_daily_cap_makes_compare_return_429(mock_retrieve, client, monkeypatch):
     monkeypatch.setattr(llm_provider, "_provider", guarded)
     res = client.post("/api/compare", json={"topic": "STR deadlines", "jurisdictions": ["nigeria", "ghana"]})
     assert res.status_code == 429
+
+
+# --- one pipeline ------------------------------------------------------------------------
+
+@patch("backend.pipeline.generate_answer", new_callable=AsyncMock, return_value=LLMResult(GOOD_ANSWER, 800, 90))
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval())
+def test_stream_and_rest_return_the_same_verified_answer(mock_retrieve, mock_generate, client, monkeypatch):
+    """Both endpoints drain backend.pipeline.answer_events, so the answer a
+    visitor streams is scored exactly like the one the evaluation measures."""
+    monkeypatch.setattr("backend.pipeline.generate_answer_stream", _stream_of(GOOD_ANSWER[:60], GOOD_ANSWER[60:]))
+    rest = client.post("/api/query", json={"question": "What are KYC requirements?", "include_trace": True}).json()
+    events = _sse_events(client.post("/api/query/stream", json={"question": "What are KYC requirements?", "include_trace": True}))
+    streamed, done = events[0], events[-1]
+
+    assert "".join(e["token"] for e in events if e["type"] == "token") == rest["answer"]
+    assert streamed["sources"] == rest["sources"]
+    for field in ("category", "risk_level", "follow_up_questions"):
+        assert streamed[field] == rest[field]
+    for claim in done["grounding"]["claims"]:
+        claim.pop("weight")  # internal to the score; the REST response model leaves it out
+    for field in ("answer_mode", "grounding", "citations", "confidence", "usage", "notice"):
+        assert done[field] == rest[field], field
+
+
+@patch("backend.pipeline.aretrieve_full", new_callable=AsyncMock, return_value=_retrieval(sources=[]))
+def test_stream_returns_404_when_nothing_is_indexed(mock_retrieve, client):
+    assert client.post("/api/query/stream", json={"question": "KYC?", "jurisdiction": "kenya"}).status_code == 404

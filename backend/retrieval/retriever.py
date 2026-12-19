@@ -178,15 +178,19 @@ class RetrievalResult:
     trace: dict | None = None
 
 
-def _dense_search(question: str, country: str | None, limit: int) -> list[tuple[dict, str, float]]:
+def _dense_search(
+    question: str, country: str | None, limit: int, official_only: bool = False
+) -> list[tuple[dict, str, float]]:
     from qdrant_client.models import FieldCondition, Filter, MatchValue
 
     from backend.ingestion.embedder import embed_query
     from backend.retrieval.vector_store import get_qdrant_client
 
-    query_filter = None
-    if country:
-        query_filter = Filter(must=[FieldCondition(key="country", match=MatchValue(value=country))])
+    must = [FieldCondition(key="country", match=MatchValue(value=country))] if country else []
+    must_not = (
+        [FieldCondition(key="provenance", match=MatchValue(value="synthetic_fallback"))] if official_only else []
+    )
+    query_filter = Filter(must=must or None, must_not=must_not or None) if (must or must_not) else None
     vector = embed_query(question)
     client = get_qdrant_client()
 
@@ -225,13 +229,25 @@ class SearchIndex(Protocol):
 
 
 class CorpusIndex:
-    """The regulatory corpus: Qdrant for dense search, the in-process BM25 index for lexical."""
+    """The regulatory corpus: Qdrant for dense search, the in-process BM25 index for lexical.
+
+    ``include_synthetic`` None follows ``settings.include_synthetic``; the
+    evaluation passes True or False to measure the corpus both ways.
+    """
+
+    def __init__(self, include_synthetic: bool | None = None) -> None:
+        self._include_synthetic = include_synthetic
+
+    @property
+    def official_only(self) -> bool:
+        include = settings.include_synthetic if self._include_synthetic is None else self._include_synthetic
+        return not include
 
     def dense_search(self, question: str, country: str | None, limit: int) -> list[tuple[dict, str, float]]:
-        return _dense_search(question, country, limit)
+        return _dense_search(question, country, limit, self.official_only)
 
     def lexical_search(self, query: str, country: str | None, limit: int) -> list[tuple[dict, float]]:
-        return get_bm25_index().search(query, top_k=limit, country=country)
+        return get_bm25_index().search(query, top_k=limit, country=country, official_only=self.official_only)
 
 
 CORPUS_INDEX = CorpusIndex()
@@ -302,7 +318,7 @@ def retrieve_full(
         from backend.retrieval.reranker import rerank as cross_encoder_rerank
 
         t0 = time.perf_counter()
-        shortlist = _deduplicate_sources(candidates, top_k * 4)
+        shortlist = _deduplicate_sources(candidates, max(settings.rerank_pool, top_k))
         reranked = cross_encoder_rerank(question, shortlist, len(shortlist))
         timings["rerank_ms"] = int((time.perf_counter() - t0) * 1000)
         was_reranked = bool(reranked) and reranked[0].get("rerank_score") is not None

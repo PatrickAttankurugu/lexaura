@@ -44,7 +44,7 @@ def fake_stack(monkeypatch):
     """Dense returns d1 then d3; BM25 is a real index over DOCS; rerank is controllable."""
     monkeypatch.setattr(
         retriever, "_dense_search",
-        lambda question, country, limit: [
+        lambda question, country, limit, official_only=False: [
             (d, d["id"], score) for d, score in ((DOCS[0], 0.8), (DOCS[2], 0.6))
             if not country or d["country"] == country
         ],
@@ -120,3 +120,24 @@ def test_trace_reports_both_stages(fake_stack):
 def test_unknown_mode_is_rejected(fake_stack):
     with pytest.raises(ValueError):
         retrieve_full("q", "all", top_k=3, mode="magic")
+
+
+def test_official_only_keeps_synthetic_summaries_out_of_bm25():
+    docs = [
+        {"id": "o1", "source_title": "Act", "country": "Ghana", "provenance": "official_document",
+         "text": "A suspicious transaction report shall be filed within twenty-four hours."},
+        {"id": "s1", "source_title": "Summary", "country": "Ghana", "provenance": "synthetic_fallback",
+         "text": "Suspicious transaction report filing: twenty-four hours after suspicion."},
+    ]
+    index = BM25Index(docs)
+    assert {d["id"] for d, _ in index.search("suspicious transaction report")} == {"o1", "s1"}
+    assert [d["id"] for d, _ in index.search("suspicious transaction report", official_only=True)] == ["o1"]
+
+
+def test_corpus_index_follows_the_setting_unless_told_otherwise(monkeypatch):
+    monkeypatch.setattr(settings, "include_synthetic", True)
+    assert retriever.CorpusIndex().official_only is False
+    assert retriever.CorpusIndex(include_synthetic=False).official_only is True
+    monkeypatch.setattr(settings, "include_synthetic", False)
+    assert retriever.CorpusIndex().official_only is True
+    assert retriever.CorpusIndex(include_synthetic=True).official_only is False

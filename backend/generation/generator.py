@@ -260,6 +260,7 @@ async def generate_answer_stream(
     sources: list[dict],
     jurisdiction: str = "all",
     usage: dict | None = None,
+    system_prompt: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """Stream an answer chunk by chunk. Raises LLMError on failure.
 
@@ -274,7 +275,7 @@ async def generate_answer_stream(
 
     def _worker() -> None:
         try:
-            for chunk in provider.generate_stream(SYSTEM_PROMPT, prompt, usage):
+            for chunk in provider.generate_stream(system_prompt or SYSTEM_PROMPT, prompt, usage):
                 loop.call_soon_threadsafe(queue.put_nowait, chunk)
         except Exception as e:  # noqa: BLE001 - forwarded to the consumer below
             loop.call_soon_threadsafe(queue.put_nowait, classify_llm_error(e))

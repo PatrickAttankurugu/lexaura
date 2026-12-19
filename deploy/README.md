@@ -1,6 +1,6 @@
 # Deploying LEXAURA
 
-Nothing here has been deployed yet. These are the steps to do it.
+These steps have not been run end to end on a fresh server yet. Treat the first run as a test of them.
 
 The backend serves the API and the frontend from one process, so a single VM is a complete demo.
 A separate static frontend (Vercel) is optional.
@@ -35,11 +35,9 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ### 2. Clone and configure (once)
 
-The repository is private. Give the VM a read-only deploy key for it, then:
-
 ```bash
 sudo mkdir -p /opt/lexaura && sudo chown "$USER" /opt/lexaura
-git clone git@github.com:PatrickAttankurugu/lexaura.git /opt/lexaura
+git clone https://github.com/PatrickAttankurugu/lexaura.git /opt/lexaura
 cd /opt/lexaura
 cp .env.example .env
 ```

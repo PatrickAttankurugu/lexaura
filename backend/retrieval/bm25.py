@@ -69,9 +69,12 @@ class BM25Index:
         return len(self.documents)
 
     def search(
-        self, query: str, top_k: int = 30, country: str | None = None
+        self, query: str, top_k: int = 30, country: str | None = None, official_only: bool = False
     ) -> list[tuple[dict, float]]:
-        """Return up to ``top_k`` (payload, score) pairs, best first."""
+        """Return up to ``top_k`` (payload, score) pairs, best first.
+
+        ``official_only`` leaves out passages whose provenance is not an official document.
+        """
         if not self.documents or self.avg_length == 0:
             return []
         scores: dict[int, float] = {}
@@ -90,6 +93,8 @@ class BM25Index:
         for doc_idx, score in ranked:
             doc = self.documents[doc_idx]
             if country and doc.get("country") != country:
+                continue
+            if official_only and doc.get("provenance", "official_document") != "official_document":
                 continue
             results.append((doc, score))
             if len(results) >= top_k:
