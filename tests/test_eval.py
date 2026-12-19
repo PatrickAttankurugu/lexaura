@@ -210,3 +210,62 @@ def test_usd_for_known_and_unknown_models():
     assert usd_for("claude-sonnet-5-5", 1_000_000, 100_000) == 3.0
     assert usd_for("ollama/qwen", 10, 10) == 0.0
     assert usd_for("unknown-model", 10, 10) is None
+
+
+# --- measurement fixes: whitespace, intervals, saved answers ---------------------------
+
+def test_fact_matching_ignores_line_breaks_inside_a_fact():
+    """PDF text breaks lines mid-sentence. Before this was normalised, a fact
+    split across a break could never match, so one hard question had no
+    reachable gold passage."""
+    from scripts.evaluate import _contains_fact, _fact_accuracy
+
+    passage = "Simplified CDD measures shall be forwarded to the\nCBN  for approval before implementation."
+    assert _contains_fact(passage, ["forwarded to the CBN for approval"])
+    assert _fact_accuracy(passage, ["forwarded to the CBN for approval", "5,000,000"]) == 0.5
+
+
+def test_wilson_interval_is_wide_on_a_small_set_and_sane_at_the_edges():
+    from scripts.evaluate import wilson_interval
+
+    low, high = wilson_interval(6, 16)
+    assert low < 0.375 < high and high - low > 0.4      # 16 questions say little
+    low, high = wilson_interval(30, 30)
+    assert high == 1.0 and 0.85 < low < 1.0             # 30 of 30 is not "100%, certain"
+    assert wilson_interval(0, 16)[0] == 0.0
+    assert wilson_interval(0, 0) is None
+
+
+def test_a_saved_run_can_be_rescored_without_the_llm(tmp_path, sources):
+    """--save-answers keeps the answer and its passages; --rescore runs today's
+    claim check over them and rebuilds the generation metrics."""
+    from scripts.evaluate import _answer_record, rescore_generation
+
+    item = {"id": "q1", "question": "When must an STR be filed?", "jurisdiction": "nigeria",
+            "expected_facts": ["24 hours"], "expected_source_keywords": ["NFIU"]}
+    declined = {"id": "q2", "question": "How do I bake bread?", "expected_behavior": "abstain"}
+    api_sources = [
+        {"title": s["source_title"], "country": s["country"], "year": s["year"], "page": s["page"],
+         "section": s["section"], "provenance": s["provenance"], "relevance_score": s["relevance_score"],
+         "full_text": s["text"]}
+        for s in sources
+    ]
+    answered = {
+        "answer_mode": "generated", "sources": api_sources, "processing_time_ms": 900,
+        "usage": {"output_tokens": 40},
+        "answer": "**Direct Answer**\nA suspicious transaction report shall be filed with the NFIU within 24 hours [2].",
+    }
+    gate = {"answer_mode": "abstained", "answer": "**Direct Answer**\nNot answering.", "sources": api_sources}
+    path = tmp_path / "answers.jsonl"
+    with path.open("w", encoding="utf-8") as f:
+        f.write(json.dumps(_answer_record(item, "answer", answered, 0.75)) + "\n")
+        f.write(json.dumps(_answer_record(declined, "abstain", gate, None)) + "\n")
+
+    generation = rescore_generation(path, [item, declined], {"model": "claude-sonnet-5-5", "usage": {"usd": 0.5}})
+
+    assert generation["model"] == "claude-sonnet-5-5" and generation["usage"] == {"usd": 0.5}   # run details kept
+    assert generation["rescored_from"] == "answers.jsonl"
+    assert generation["answered"] == 1 and generation["fact_accuracy"] == 1.0
+    assert generation["groundedness"] == 1.0 and generation["citation_precision"] == 1.0
+    assert generation["judge_quality"] == 0.75                                                  # the recorded rating
+    assert generation["declined_by_gate"] == 1 and generation["abstention_rate"] == 1.0

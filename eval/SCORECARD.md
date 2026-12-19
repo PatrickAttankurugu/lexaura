@@ -1,6 +1,6 @@
 # LEXAURA evaluation scorecard
 
-Generated 2026-12-16 by `python scripts/evaluate.py`. Golden set version 4.0. Corpus: 36 documents (23 official, 13 synthetic summaries), 5946 chunks.
+Generated 2026-12-19 by `python scripts/evaluate.py`. Golden set version 4.0. Corpus: 36 documents (23 official, 13 synthetic summaries), 5946 chunks.
 Embeddings `all-MiniLM-L6-v2`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`, top_k 5.
 
 ## 1. Retrieval ablation, core set
@@ -9,13 +9,14 @@ Embeddings `all-MiniLM-L6-v2`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`, 
 
 | Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | MRR | Official share | Latency |
 |---|---|---|---|---|---|---|
-| Dense only | 90.0% | 100.0% | 96.7% | 0.862 | 74.7% | 154 ms |
-| BM25 only | 96.7% | 100.0% | 93.3% | 0.840 | 76.0% | 9 ms |
-| Hybrid (RRF) | 93.3% | 100.0% | 100.0% | 0.933 | 74.7% | 158 ms |
-| Dense + rerank | 93.3% | 100.0% | 100.0% | 0.950 | 71.3% | 3243 ms |
-| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% | 0.923 | 71.3% | 2727 ms |
+| Dense only | 90.0% | 100.0% | 96.7% (83% to 99%) | 0.862 | 74.7% | 141 ms |
+| BM25 only | 96.7% | 100.0% | 93.3% (79% to 98%) | 0.840 | 76.0% | 6 ms |
+| Hybrid (RRF) | 93.3% | 100.0% | 100.0% (89% to 100%) | 0.933 | 74.7% | 143 ms |
+| Dense + rerank | 93.3% | 100.0% | 100.0% (89% to 100%) | 0.950 | 71.3% | 909 ms |
+| **Hybrid + rerank** | 93.3% | 100.0% | 100.0% (89% to 100%) | 0.923 | 71.3% | 991 ms |
+| Hybrid + rerank, official text only | 73.3% | 86.7% | 76.7% (59% to 88%) | 0.680 | 100.0% | 1198 ms |
 
-Bold is the production configuration. Doc hit: an expected instrument is in the top 5. Passage hit: a returned passage is from an expected instrument and contains an expected fact. MRR is over the first passage hit. With 30 questions, one question moves a rate by 3.3 points, so gaps of that size between configurations are within noise.
+Bold is the production configuration. Doc hit: an expected instrument is in the top 5. Passage hit: a returned passage is from an expected instrument and contains an expected fact. MRR is over the first passage hit. The range after each passage hit rate is its 95% Wilson interval. With 30 questions, one question moves a rate by 3.3 points, so gaps of that size between configurations are within noise.
 
 ## 1b. Retrieval ablation, hard set
 
@@ -23,18 +24,19 @@ Bold is the production configuration. Doc hit: an expected instrument is in the 
 
 | Configuration | Doc hit@1 | Doc hit@5 | Passage hit@5 | All instruments@5 (multi-hop) | MRR | Official share | Latency |
 |---|---|---|---|---|---|---|---|
-| Dense only | 68.8% | 100.0% | 31.2% | 87.5% | 0.193 | 92.5% | 129 ms |
-| BM25 only | 75.0% | 100.0% | 25.0% | 12.5% | 0.172 | 91.3% | 7 ms |
-| Hybrid (RRF) | 75.0% | 100.0% | 37.5% | 75.0% | 0.172 | 92.5% | 138 ms |
-| Dense + rerank | 75.0% | 100.0% | 31.2% | 75.0% | 0.250 | 87.5% | 2562 ms |
-| **Hybrid + rerank** | 62.5% | 100.0% | 37.5% | 75.0% | 0.255 | 91.3% | 3006 ms |
+| Dense only | 68.8% | 100.0% | 31.2% (14% to 56%) | 87.5% | 0.193 | 92.5% | 131 ms |
+| BM25 only | 75.0% | 100.0% | 31.2% (14% to 56%) | 12.5% | 0.203 | 91.3% | 7 ms |
+| Hybrid (RRF) | 75.0% | 100.0% | 43.8% (23% to 67%) | 75.0% | 0.187 | 92.5% | 139 ms |
+| Dense + rerank | 75.0% | 100.0% | 37.5% (18% to 61%) | 75.0% | 0.281 | 87.5% | 1000 ms |
+| **Hybrid + rerank** | 62.5% | 100.0% | 50.0% (28% to 72%) | 75.0% | 0.349 | 91.3% | 1118 ms |
+| Hybrid + rerank, official text only | 68.8% | 100.0% | 50.0% (28% to 72%) | 75.0% | 0.349 | 100.0% | 1237 ms |
 
 Production configuration by question type:
 
 | Type | Questions | Passage hit@5 | MRR |
 |---|---|---|---|
 | multi_hop | 8 | 37.5% | 0.219 |
-| negation | 6 | 50.0% | 0.389 |
+| negation | 6 | 83.3% | 0.639 |
 | paraphrase | 2 | 0.0% | 0.000 |
 
 With 16 questions, one question moves a rate by 6.2 points, so gaps of that size between configurations are within noise.
@@ -55,6 +57,8 @@ Lowest core answerable score 0.905; highest out-of-scope score 0.918. The thresh
 In-domain questions the corpus cannot answer are on topic, so the gate is not expected to catch most of them. Whether the generator then declines is measured in the generation section.
 
 ## 3. Generation
+
+Carried over from the generation run of 2026-12-16. Sections 1 and 2 above were re-measured on 2026-12-19 without calling the model, so the numbers below describe that earlier run and were scored by the harness as it was then.
 
 62 questions run through `claude-sonnet-5-5` on 2026-12-16: 46 answerable, 16 that should be declined.
 
