@@ -1,6 +1,7 @@
 # Deploying LEXAURA
 
-These steps have not been run end to end on a fresh server yet. Treat the first run as a test of them.
+The hosted API (`api-lexaura.patrickattankurugu.com`) runs this way: one VM, Docker Compose, nginx in
+front. Paths and hostnames below are examples, so adjust them to the server.
 
 The backend serves the API and the frontend from one process, so a single VM is a complete demo.
 A separate static frontend (Vercel) is optional.
