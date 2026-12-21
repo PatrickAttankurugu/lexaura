@@ -3,11 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LEXAURA | Grounded answers on African financial regulation</title>
-<meta name="description" content="Ask a compliance question about Nigerian, Ghanaian, Kenyan, South African or FATF rules. Every answer is cited to the source passage and every claim is checked against it.">
-<meta property="og:title" content="LEXAURA: grounded answers on African financial regulation">
-<meta property="og:description" content="Hybrid retrieval, cross-encoder reranking, inline citations and a claim-by-claim faithfulness check, with a published evaluation scorecard.">
+<title>LexAura | Cited answers on African financial regulation</title>
+<meta name="description" content="Ask a compliance question about Nigerian, Ghanaian, Kenyan, South African or FATF rules. Every answer cites the passage it came from, every claim is checked against that passage, and the system declines when the corpus does not cover the question.">
+<meta name="author" content="Patrick Attankurugu">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://lexaura.patrickattankurugu.com/">
+<meta property="og:site_name" content="LexAura">
+<meta property="og:title" content="LexAura: cited answers on African financial regulation">
+<meta property="og:description" content="Hybrid retrieval, reranking, inline citations and a claim check against the cited passage, with the evaluation published in full.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://lexaura.patrickattankurugu.com/">
+<meta property="og:image" content="https://lexaura.patrickattankurugu.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LexAura: answers on African financial regulation, checked against the source">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='8' fill='%23d4a017'/><text x='18' y='25' font-size='21' text-anchor='middle' fill='%230a0e1a' font-family='Georgia,serif' font-weight='bold'>L</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +47,7 @@ a{color:var(--gold)}
 .brand{display:flex;align-items:center;gap:12px}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none}
 .logo svg{width:32px;height:32px}
-.logo span{font-size:19px;font-weight:700;color:var(--gold);letter-spacing:2.5px}
+.logo span{font-size:19px;font-weight:700;color:var(--gold);letter-spacing:2.5px;text-transform:uppercase}
 .status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);padding:4px 10px;border:1px solid var(--line);border-radius:20px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
 .dot.ok{background:var(--ok)}.dot.off{background:var(--bad)}.dot.demo{background:var(--blue)}
@@ -202,6 +213,7 @@ td .mini i{display:block;height:100%;background:var(--gold)}
 .history{margin-top:28px}
 .history-item{display:flex;gap:8px;align-items:center;width:100%;padding:8px 12px;margin-bottom:4px;border-radius:7px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);font-size:13px;text-align:left}
 .history-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-item .badge{flex-shrink:0;overflow:visible}
 .history-item:hover{border-color:var(--line2);color:var(--text)}
 
 /* Modal */
@@ -228,6 +240,8 @@ td .mini i{display:block;height:100%;background:var(--gold)}
 
 .footer{border-top:1px solid var(--line);background:var(--bg2);padding:16px 24px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.9}
 .footer span+span::before{content:'\00b7';margin:0 10px;color:var(--faint)}
+.footer a{color:var(--muted)}.footer a:hover{color:var(--gold)}
+.lede{font-size:14px;color:var(--muted);margin:0 0 14px;line-height:1.65}
 
 @media (max-width:640px){
   .header{padding:10px 14px}.nav-btn{padding:6px 10px;font-size:12px}
@@ -245,9 +259,9 @@ td .mini i{display:block;height:100%;background:var(--gold)}
 
 <header class="header">
   <div class="brand">
-    <a class="logo" href="./" aria-label="LEXAURA home">
+    <a class="logo" href="./" aria-label="LexAura home">
       <svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#d4a017" fill-opacity=".14"/><path d="M18 7v22M9 12h18M9 12l-3.5 8a4 4 0 007 0L9 12zM27 12l-3.5 8a4 4 0 007 0L27 12zM13 29h10" stroke="#d4a017" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>LEXAURA</span>
+      <span>LexAura</span>
     </a>
     <span class="status" id="status" role="status"><i class="dot" id="statusDot"></i><span id="statusText">Connecting</span></span>
   </div>
@@ -262,12 +276,12 @@ td .mini i{display:block;height:100%;background:var(--gold)}
 <main class="main">
   <section class="hero">
     <h1>Answers on African financial regulation, <em>checked against the source</em></h1>
-    <p>Ask a compliance question. LEXAURA retrieves the relevant passages from Acts, central bank regulations and FATF standards, writes a cited answer, then verifies each claim against the text it cited.</p>
+    <p>Ask a compliance question. LexAura retrieves the relevant passages from Acts, central bank regulations and FATF standards, writes a cited answer, then verifies each claim against the text it cited.</p>
 
     <div class="seg" role="tablist" aria-label="Mode">
-      <button role="tab" id="modeAsk" aria-selected="true">Ask</button>
-      <button role="tab" id="modeCompare" aria-selected="false">Compare jurisdictions</button>
-      <button role="tab" id="modeDocs" aria-selected="false">Your documents</button>
+      <button role="tab" id="modeAsk" aria-selected="true" aria-controls="searchForm">Ask</button>
+      <button role="tab" id="modeCompare" aria-selected="false" aria-controls="searchForm" tabindex="-1">Compare jurisdictions</button>
+      <button role="tab" id="modeDocs" aria-selected="false" aria-controls="searchForm" tabindex="-1">Your documents</button>
     </div>
 
     <form class="search" id="searchForm" role="search">
@@ -356,13 +370,15 @@ td .mini i{display:block;height:100%;background:var(--gold)}
 <footer class="footer">
   <div><span id="footCorpus">Corpus: loading</span><span id="footModel">Model: loading</span><span id="footVersion"></span></div>
   <div>A research aid, not legal advice. Check every answer against the cited instrument before relying on it.</div>
+  <div><span>Built by <a href="https://patrickattankurugu.com" rel="noopener">Patrick Attankurugu</a></span><span><a href="https://patrickattankurugu.com/projects/lexaura" rel="noopener">Case study</a></span><span><a href="https://github.com/PatrickAttankurugu/lexaura" target="_blank" rel="noopener">Source</a></span></div>
 </footer>
+<noscript><p style="padding:24px;text-align:center">LexAura needs JavaScript to run. The method and the full evaluation are in the <a href="https://github.com/PatrickAttankurugu/lexaura">repository</a>.</p></noscript>
 
 <!-- How it works -->
 <div class="overlay" id="howModal" role="dialog" aria-modal="true" aria-labelledby="howTitle">
   <div class="modal">
     <button class="close" aria-label="Close">&times;</button>
-    <h2 id="howTitle">How LEXAURA works</h2>
+    <h2 id="howTitle">How LexAura works</h2>
     <div class="sub">A retrieval-augmented system built around one question: can this answer be trusted?</div>
     <div class="flow">
       <div class="step"><div><b>Two retrievers search the whole corpus</b><p>A sentence-embedding model finds passages that mean the same thing as the question. A BM25 index finds passages that share its exact terms: section numbers, acronyms, amounts. Each one catches what the other misses.</p></div></div>
@@ -388,7 +404,7 @@ td .mini i{display:block;height:100%;background:var(--gold)}
   <div class="modal">
     <button class="close" aria-label="Close">&times;</button>
     <h2 id="corpusTitle">Corpus</h2>
-    <div class="sub" id="corpusSub">Every document LEXAURA can cite.</div>
+    <div class="sub" id="corpusSub">Every document LexAura can cite.</div>
     <div id="corpusBody">Loading</div>
   </div>
 </div>
@@ -425,12 +441,19 @@ var STAGES = [
   ['generate_ms', 'Generate', '#2fbf8a'], ['verify_ms', 'Claim check', '#f0a63a']
 ];
 
-var state = { mode: 'ask', j: 'all', busy: false, abort: null, demo: null, online: false, sid: null, docs: [], uploading: false,
+/* demo: the API is unreachable, everything is replayed. recorded: the recording, also loaded when the
+   API is up without a model key, so the examples can still show full answers. llm: the server has a model. */
+var state = { mode: 'ask', j: 'all', busy: false, abort: null, demo: null, recorded: null, llm: true, online: false, sid: null, docs: [], uploading: false,
   question: '', answer: '', sources: [], grounding: null, done: null, lastRun: null };
 
 /* ---------- helpers ---------- */
 function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function pct(v) { return v == null ? 'n/a' : Math.round(v * 100) + '%'; }
+function pct1(v) { return v == null ? 'n/a' : (v * 100).toFixed(1) + '%'; }
+function day(iso) {
+  var d = new Date(iso || '');
+  return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
 function show(el, on) { el.classList.toggle('hidden', !on); }
 function banner(kind, html) {
   var b = $('banner');
@@ -631,7 +654,6 @@ function onSources(d) {
   var base = [];
   if (state.mode === 'compare') base.push(badge('Comparison', 'gold'));
   else if (d.category && state.mode !== 'docs') base.push(badge(d.category, 'gold'));
-  if (d.risk_level && state.mode !== 'docs') base.push(badge(d.risk_level + ' risk', d.risk_level === 'low' ? 'ok' : d.risk_level === 'medium' ? 'warn' : 'bad'));
   base.push(badge(state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(' / ') : state.mode === 'docs' ? 'Your documents' : J_LABEL[state.j], 'blue'));
   state.metaBase = base; state.followups = d.follow_up_questions; state.trace = d.trace;
   state.liveText = 'Writing the answer';
@@ -652,7 +674,8 @@ function onDone(d) {
   if (d.answer_mode === 'extractive') extra.push(badge('Extractive', 'warn'));
   if (d.answer_mode === 'abstained') extra.push(badge('Declined', 'blue'));
   if (d.cached) extra.push(badge('Cached'));
-  if (d.recorded) extra.push(badge('Recorded', 'blue'));
+  if (d.recorded) extra.push(badge('Recorded' + (d.recorded_at ? ' ' + day(d.recorded_at) : ''), 'blue'));
+  if (d.recorded && d.usage && d.usage.model) extra.push(badge(d.usage.model));
   if (d.processing_time_ms) extra.push(badge((d.processing_time_ms / 1000).toFixed(1) + ' s'));
   setMeta(extra);
   renderAnswerNow();
@@ -688,17 +711,21 @@ async function run() {
   var question = $('q').value.trim();
   if (!question) { $('q').focus(); return; }
   if (state.busy) return;
+  if (ready) { $('go').disabled = true; try { await ready; } finally { $('go').disabled = false; } }
+  if (state.busy) return;
   state.question = question; state.liveText = 'Retrieving passages';
   state.compareList = compareSelection();
   if (state.mode === 'compare' && state.compareList.length < 2) { banner('warn', 'Pick at least two jurisdictions to compare.'); return; }
   state.lastRun = { q: question, mode: state.mode, j: state.j, c: state.compareList };
   if (state.mode === 'docs' && !state.docs.length) { banner('warn', 'Upload a document first, then ask about it.'); return; }
+  if (state.mode === 'compare' && !state.demo && !state.llm) { banner('warn', 'Comparing jurisdictions needs the language model, and this server has no model key. Ask and Your documents still work: they return the retrieved passages.'); return; }
+  var replay = state.mode === 'ask' && !state.llm && recordedFor(question);
   banner(null); resetResult(); state.metaBase = []; setBusy(true); setMeta();
   if (state.mode !== 'docs') { remember(state.lastRun); syncUrl(); }
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     if (state.mode === 'docs') await runDocs(question);
-    else if (state.demo) await runRecorded(question);
+    else if (state.demo || replay) await runRecorded(question);
     else if (state.mode === 'compare') await runCompare(question);
     else await runStream(question);
   } catch (err) {
@@ -781,7 +808,7 @@ function renderDocs() {
   $('dropText').textContent = state.uploading ? 'Reading and indexing' : state.docs.length ? 'Add another file' : 'Upload PDF, Word or text files to ask questions about them';
 }
 async function uploadFiles(files) {
-  if (state.demo) { banner('warn', 'Upload mode needs the live backend, which is offline right now.'); return; }
+  if (state.demo) { banner('warn', 'Upload mode needs the API, which cannot be reached right now.'); return; }
   banner(null);
   for (var i = 0; i < files.length; i++) {
     var f = files[i];
@@ -807,7 +834,7 @@ async function clearDocs() {
   renderDocs();
 }
 async function runDocs(question) {
-  if (state.demo) throw new Error('Upload mode needs the live backend, which is offline right now.');
+  if (state.demo) throw new Error('Upload mode needs the API, which cannot be reached right now.');
   var res = await post('/api/sessions/' + encodeURIComponent(state.sid) + '/query', { question: question, top_k: 5, include_trace: true });
   var d = await res.json();
   onSources({ sources: d.sources, follow_up_questions: [], trace: d.trace });
@@ -826,19 +853,23 @@ function sleep(ms, signal) {
     if (signal) signal.addEventListener('abort', function () { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')); });
   });
 }
+function recordedFor(question) {
+  var norm = function (s) { return s.toLowerCase().replace(/\s+/g, ' ').trim(); };
+  var data = state.demo || state.recorded;
+  return ((data && data.queries) || []).filter(function (r) { return norm(r.question) === norm(question); })[0] || null;
+}
 async function runRecorded(question) {
   state.abort = new AbortController();
-  var norm = function (s) { return s.toLowerCase().replace(/\s+/g, ' ').trim(); };
   if (state.mode === 'compare') {
     var rc = (state.demo.compare || [])[0];
-    if (!rc) throw new Error('No comparison was recorded. Run the backend to use Compare.');
+    if (!rc) throw new Error('The API cannot be reached and no comparison was recorded. Pick one of the example questions under Ask.');
     state.compareList = rc.jurisdictions; state.question = rc.topic; $('q').value = rc.topic;
     await sleep(500, state.abort.signal);
     presentCompare(Object.assign({ recorded: true }, rc.response));
     return;
   }
-  var rec = (state.demo.queries || []).filter(function (r) { return norm(r.question) === norm(question); })[0];
-  if (!rec) throw new Error('The live backend is offline, so only the recorded example questions can be replayed. Pick one of the examples above.');
+  var rec = recordedFor(question);
+  if (!rec) throw new Error('The API cannot be reached right now, so only the recorded example questions can be replayed. Pick one of the examples above.');
   var r = rec.response;
   state.j = rec.jurisdiction; syncChips();
   await sleep(350, state.abort.signal);
@@ -848,15 +879,20 @@ async function runRecorded(question) {
     state.answer += r.answer.slice(i, i + 14); renderAnswer();
     await sleep(12, state.abort.signal);
   }
-  onDone(Object.assign({}, r, { recorded: true, cached: false }));
+  onDone(Object.assign({}, r, { recorded: true, recorded_at: rec.recorded_at || (state.demo || state.recorded).recorded_at, cached: false }));
+  if (r.answer_mode === 'generated') {
+    banner('info', '<b>This answer was ' + h(recordingNote(state.demo || state.recorded)) + '</b> and is replayed as it was returned. ' +
+      (state.demo ? 'The API cannot be reached right now, so only the example questions are available.' : 'The language model is switched off on this server. Type your own question to run retrieval live.'));
+  }
 }
 
 /* ---------- mode, chips, history, links ---------- */
 function setMode(mode) {
   state.mode = mode;
-  $('modeAsk').setAttribute('aria-selected', mode === 'ask');
-  $('modeCompare').setAttribute('aria-selected', mode === 'compare');
-  $('modeDocs').setAttribute('aria-selected', mode === 'docs');
+  [['modeAsk', 'ask'], ['modeCompare', 'compare'], ['modeDocs', 'docs']].forEach(function (t) {
+    $(t[0]).setAttribute('aria-selected', mode === t[1]);
+    $(t[0]).tabIndex = mode === t[1] ? 0 : -1;
+  });
   show($('askControls'), mode === 'ask'); show($('compareControls'), mode === 'compare'); show($('docsControls'), mode === 'docs');
   show($('examples'), mode === 'ask');
   $('q').placeholder = mode === 'ask' ? 'What enhanced due diligence applies to PEPs in Nigeria?' : mode === 'compare' ? 'A topic, for example: suspicious transaction reporting' : 'A question about the documents you uploaded';
@@ -903,7 +939,7 @@ function copyText(text, btn) {
   else flashButton(btn, 'Copy not available');
 }
 function buildReport() {
-  var g = state.grounding, lines = ['# LEXAURA research note', '', '**Question:** ' + state.question, '**Scope:** ' + (state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(', ') : J_LABEL[state.j]), '**Date:** ' + new Date().toISOString().slice(0, 10), '', '## Answer', '', state.answer, ''];
+  var g = state.grounding, lines = ['# LexAura research note', '', '**Question:** ' + state.question, '**Scope:** ' + (state.mode === 'compare' ? state.compareList.map(function (j) { return J_LABEL[j]; }).join(', ') : J_LABEL[state.j]), '**Date:** ' + new Date().toISOString().slice(0, 10), '', '## Answer', '', state.answer, ''];
   if (g && g.total_claims) {
     lines.push('## Claim check', '', g.verified_claims + ' of ' + g.total_claims + ' claims supported, ' + (g.partial_claims || 0) + ' partial, ' + (g.unsupported_claims || 0) + ' unsupported. Groundedness ' + pct(g.score) + '.', '');
     g.claims.forEach(function (c) { if ((c.status || 'supported') !== 'supported') lines.push('- ' + (c.status || '').toUpperCase() + ': ' + c.claim + (c.missing_figures && c.missing_figures.length ? ' (figure not in sources: ' + c.missing_figures.join(', ') + ')' : '')); });
@@ -962,42 +998,53 @@ async function loadEval() {
     var s = await getJson('/api/eval/scorecard', 'scorecard');
     if (!s || !s.retrieval) { body.innerHTML = '<p>No scorecard has been generated yet. Run <code>python scripts/evaluate.py --retrieval-only</code>.</p>'; return; }
     var r = s.retrieval, a = s.abstention, g = s.generation, k = r.top_k;
-    $('evalSub').textContent = 'Run on ' + s.generated_at.slice(0, 10) + ' against ' + s.corpus.documents + ' documents (' + s.corpus.chunks + ' passages).';
+    $('evalSub').textContent = 'Retrieval measured on ' + day(s.generated_at) + ' against ' + s.corpus.documents + ' documents (' + Number(s.corpus.chunks).toLocaleString('en-GB') + ' passages), on a fixed set of ' + (r.num_questions + (s.retrieval_hard ? s.retrieval_hard.num_questions : 0) + a.out_of_scope_questions + ((a.in_domain_unanswerable || {}).questions || 0)) + ' questions.';
     var tile = function (v, l) { return '<div class="tile"><b>' + v + '</b><span>' + l + '</span></div>'; };
-    var html = '<div class="tiles">' + tile(pct(s.summary.passage_hit_at_k), 'Passage hit@' + k) + tile(s.summary.mrr.toFixed(2), 'MRR') +
-      tile(pct(s.summary.out_of_scope_decline_rate), 'Out-of-scope declined') + tile(pct(s.summary.in_scope_answer_rate), 'In-scope answered') +
-      (g && g.num_questions ? tile(pct(g.groundedness), 'Groundedness') + tile(pct(g.citation_precision), 'Citation precision') : '') + '</div>';
+    var official = r.ablation.filter(function (row) { return /official text only/i.test(row.name); })[0];
+    var shipped = r.ablation.filter(function (row) { return row.name === r.production_config; })[0];
+    var gen = g && g.num_questions;
+    var html = '<div class="tiles">' +
+      (official ? tile(pct1(official.passage_hit_at_k), 'Passage hit@' + k + ', core, official text only') : tile(pct1(s.summary.passage_hit_at_k), 'Passage hit@' + k + ', core')) +
+      tile(pct1(s.summary.hard_passage_hit_at_k), 'Passage hit@' + k + ', hard set') +
+      (gen ? tile(pct1(g.groundedness), 'Groundedness') + tile(pct1(g.citation_precision), 'Citation precision') +
+        tile((g.declined_by_gate + g.declined_by_model) + ' / ' + g.should_abstain_questions, 'Should-decline questions declined') +
+        tile(g.wrongly_declined + ' / ' + g.answerable_questions, 'Answerable questions wrongly declined')
+        : tile(pct1(s.summary.out_of_scope_decline_rate), 'Out-of-scope declined at the gate')) + '</div>';
+    if (official && shipped) html += '<p class="lede" style="margin-top:14px">The core figure leads with official text only because the corpus also holds ' + s.corpus.synthetic_documents + ' hand-written summaries, and with them included the core set scores ' + pct1(shipped.passage_hit_at_k) + '. That number flatters the system: some core questions only find their passage in a summary. Every figure here comes from <code>scripts/evaluate.py</code>; the full tables and the failures are in the <a href="https://github.com/PatrickAttankurugu/lexaura/blob/main/eval/SCORECARD.md" target="_blank" rel="noopener">scorecard</a>.</p>';
     html += '<h3>Retrieval ablation</h3><p>' + r.num_questions + ' questions, each run through ' + r.ablation.length + ' retriever configurations. No language model is involved, so these numbers are reproducible. The highlighted row is what the app runs.</p>' +
       '<div class="scroll-x"><table><thead><tr><th>Configuration</th><th class="n">Doc hit@1</th><th class="n">Doc hit@' + k + '</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th><th class="n">Latency</th></tr></thead><tbody>' +
       r.ablation.map(function (row) {
-        return '<tr class="' + (row.name === r.production_config ? 'prod' : '') + '"><td>' + h(row.name) + '</td><td class="n">' + pct(row.hit_at_1) + '</td><td class="n">' + pct(row.hit_at_k) + '</td><td class="n">' + pct(row.passage_hit_at_k) + (row.passage_hit_ci95 ? ' <small>(' + pct(row.passage_hit_ci95[0]) + ' to ' + pct(row.passage_hit_ci95[1]) + ')</small>' : '') +
+        return '<tr class="' + (row.name === r.production_config ? 'prod' : '') + '"><td>' + h(row.name) + '</td><td class="n">' + pct1(row.hit_at_1) + '</td><td class="n">' + pct1(row.hit_at_k) + '</td><td class="n">' + pct1(row.passage_hit_at_k) + (row.passage_hit_ci95 ? ' <small>(' + pct(row.passage_hit_ci95[0]) + ' to ' + pct(row.passage_hit_ci95[1]) + ')</small>' : '') +
           '<span class="mini"><i style="width:' + Math.round(row.passage_hit_at_k * 100) + '%"></i></span></td><td class="n">' + row.mrr.toFixed(3) + '</td><td class="n">' + row.mean_latency_ms + ' ms</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p><b>Doc hit</b>: an expected instrument is in the top ' + k + '. <b>Passage hit</b>: a returned passage is from an expected instrument and contains an expected fact, which is the stricter test. <b>MRR</b> is over the first passage hit. The range after a passage hit rate is its 95% Wilson interval: the question set is small, so read the rates with it.</p>';
     var rh = s.retrieval_hard;
     if (rh) {
-      html += '<h3>Hard questions</h3><p>' + rh.num_questions + ' harder questions: multi-hop (two instruments needed), negation and exception, and paraphrases. The app\'s configuration finds a passage with the expected fact for ' + pct(s.summary.hard_passage_hit_at_k) + ' of them. By type:</p>' +
+      html += '<h3>Hard questions</h3><p>' + rh.num_questions + ' harder questions: multi-hop (two instruments needed), negation and exception, and paraphrases. The app\'s configuration finds a passage with the expected fact for ' + pct1(s.summary.hard_passage_hit_at_k) + ' of them. By type:</p>' +
         '<div class="scroll-x"><table><thead><tr><th>Type</th><th class="n">Questions</th><th class="n">Passage hit@' + k + '</th><th class="n">MRR</th></tr></thead><tbody>' +
-        Object.keys(rh.by_type).map(function (t) { var v = rh.by_type[t]; return '<tr><td>' + h(t.replace('_', ' ')) + '</td><td class="n">' + v.questions + '</td><td class="n">' + pct(v.passage_hit_at_k) + '</td><td class="n">' + v.mrr.toFixed(3) + '</td></tr>'; }).join('') +
+        Object.keys(rh.by_type).map(function (t) { var v = rh.by_type[t]; return '<tr><td>' + h(t.replace('_', ' ')) + '</td><td class="n">' + v.questions + '</td><td class="n">' + pct1(v.passage_hit_at_k) + '</td><td class="n">' + v.mrr.toFixed(3) + '</td></tr>'; }).join('') +
         '</tbody></table></div>';
     }
     html += '<h3>Abstention</h3><p>The system should answer what the corpus covers and decline what it does not. Threshold <code>' + a.threshold + '</code> on the best reranked passage.</p>' +
       '<div class="scroll-x"><table><thead><tr><th>Question type</th><th class="n">Questions</th><th class="n">Correct</th><th class="n">Rate</th></tr></thead><tbody>' +
-      '<tr><td>In scope, should answer</td><td class="n">' + a.in_scope_questions + '</td><td class="n">' + a.in_scope_answered + '</td><td class="n">' + pct(a.in_scope_answer_rate) + '</td></tr>' +
-      '<tr><td>Out of scope, should decline</td><td class="n">' + a.out_of_scope_questions + '</td><td class="n">' + a.out_of_scope_declined + '</td><td class="n">' + pct(a.out_of_scope_decline_rate) + '</td></tr>' +
-      (a.in_domain_unanswerable && a.in_domain_unanswerable.questions ? '<tr><td>On topic but not in the corpus (declined at the gate)</td><td class="n">' + a.in_domain_unanswerable.questions + '</td><td class="n">' + a.in_domain_unanswerable.declined_by_gate + '</td><td class="n">' + pct(a.in_domain_unanswerable.declined_by_gate / a.in_domain_unanswerable.questions) + '</td></tr>' : '') +
+      '<tr><td>In scope, should answer</td><td class="n">' + a.in_scope_questions + '</td><td class="n">' + a.in_scope_answered + '</td><td class="n">' + pct1(a.in_scope_answer_rate) + '</td></tr>' +
+      '<tr><td>Out of scope, should decline</td><td class="n">' + a.out_of_scope_questions + '</td><td class="n">' + a.out_of_scope_declined + '</td><td class="n">' + pct1(a.out_of_scope_decline_rate) + '</td></tr>' +
+      (a.in_domain_unanswerable && a.in_domain_unanswerable.questions ? '<tr><td>On topic but not in the corpus (declined at the gate)</td><td class="n">' + a.in_domain_unanswerable.questions + '</td><td class="n">' + a.in_domain_unanswerable.declined_by_gate + '</td><td class="n">' + pct1(a.in_domain_unanswerable.declined_by_gate / a.in_domain_unanswerable.questions) + '</td></tr>' : '') +
       '</tbody></table></div><p>' + h(a.note) + '</p>';
     html += '<h3>Generation</h3>';
     if (g && g.num_questions) {
       html += '<p>' + g.num_questions + ' questions answered by <code>' + h(g.model) + '</code> on ' + g.generated_at.slice(0, 10) + (g.stopped_early ? '. The run stopped early: ' + h(g.stopped_early) : '') + '.' +
         (g.generated_at.slice(0, 10) !== s.generated_at.slice(0, 10) ? ' These numbers are carried over from that run; the retrieval sections above were measured again on ' + s.generated_at.slice(0, 10) + ' without calling the model.' : '') + '</p>' +
         '<div class="scroll-x"><table><tbody>' +
-        '<tr><td>Groundedness: weighted share of claims supported by the passages</td><td class="n">' + pct(g.groundedness) + '</td></tr>' +
-        '<tr><td>Citation coverage: claims carrying a citation</td><td class="n">' + pct(g.citation_coverage) + '</td></tr>' +
-        '<tr><td>Citation precision: the cited passage supports the claim</td><td class="n">' + pct(g.citation_precision) + '</td></tr>' +
+        '<tr><td>Groundedness: weighted share of claims supported by the passages</td><td class="n">' + pct1(g.groundedness) + '</td></tr>' +
+        '<tr><td>Citation coverage: claims carrying a citation</td><td class="n">' + pct1(g.citation_coverage) + '</td></tr>' +
+        '<tr><td>Citation precision: the cited passage supports the claim</td><td class="n">' + pct1(g.citation_precision) + '</td></tr>' +
         '<tr><td>Answers citing a passage number that does not exist</td><td class="n">' + g.answers_with_invalid_citation + ' of ' + g.answered + '</td></tr>' +
-        '<tr><td>Fact accuracy: expected facts present in the answer</td><td class="n">' + pct(g.fact_accuracy) + '</td></tr>' +
-        (g.judge_quality != null ? '<tr><td>LLM judge quality</td><td class="n">' + pct(g.judge_quality) + '</td></tr>' : '') + '</tbody></table></div>';
+        '<tr><td>Fact accuracy: expected facts present in the answer</td><td class="n">' + pct1(g.fact_accuracy) + '</td></tr>' +
+        '<tr><td>Questions that should be declined, declined</td><td class="n">' + (g.declined_by_gate + g.declined_by_model) + ' of ' + g.should_abstain_questions + '</td></tr>' +
+        '<tr><td>Answerable questions wrongly declined</td><td class="n">' + g.wrongly_declined + ' of ' + g.answerable_questions + '</td></tr>' +
+        (g.judge_quality != null ? '<tr><td>LLM judge rating (same model as the generator, a soft signal)</td><td class="n">' + pct1(g.judge_quality) + '</td></tr>' : '') + '</tbody></table></div>' +
+        '<p>Groundedness is the system grading itself with the same claim check it ships. It has not been compared with human labels.</p>';
     } else {
       html += '<p>Not run yet: it needs a language model. The harness is ready to run with one command, on Claude, Gemini or a free local model. The retrieval and abstention sections above cover the full question set without one.</p>';
     }
@@ -1007,10 +1054,22 @@ async function loadEval() {
 
 /* ---------- health and recorded mode ---------- */
 function setStatus(kind, text) { $('statusDot').className = 'dot ' + kind; $('statusText').textContent = text; }
-function applyHealth(d) {
-  $('footCorpus').textContent = 'Corpus: ' + d.documents_indexed + ' documents, ' + d.chunks_indexed + ' passages';
-  $('footModel').textContent = 'Model: ' + d.model;
-  $('footVersion').textContent = 'v' + (d.version || '');
+function applyHealth(d, modelText) {
+  $('footCorpus').textContent = 'Corpus: ' + d.documents_indexed + ' documents, ' + Number(d.chunks_indexed).toLocaleString('en-GB') + ' passages';
+  $('footModel').textContent = modelText || ('Model: ' + d.model);
+  $('footVersion').textContent = d.version ? 'v' + d.version : '';
+}
+function recordingNote(data) {
+  var models = (data.models || []).join(', ');
+  return 'recorded' + (data.recorded_at ? ' on ' + day(data.recorded_at) : '') + (models ? ' with ' + models : '');
+}
+async function loadRecording() {
+  try {
+    var res = await fetch('demo-data.json', { cache: 'no-cache' });
+    if (!res.ok) return null;
+    var data = await res.json();
+    return data && data.queries ? data : null;
+  } catch (e) { return null; }
 }
 async function checkHealth() {
   try {
@@ -1018,41 +1077,54 @@ async function checkHealth() {
     if (!res.ok) throw new Error('bad status');
     var d = await res.json();
     if (!d || !d.status) throw new Error('not the API');
-    applyHealth(d);
-    state.online = true;
-    if (d.status === 'ok') {
-      setStatus('ok', 'Live');
-      if (!d.llm_configured) banner('warn', '<b>No language model key is configured on this server.</b> Answers will quote the retrieved passages directly.');
+    state.online = true; state.llm = !!d.llm_configured;
+    if (d.status === 'ok' && !state.llm) {
+      /* Retrieval, the relevance gate and upload mode are live. Without a model key the
+         example questions replay recorded answers, so a visitor still sees the whole pipeline. */
+      state.recorded = state.recorded || await loadRecording();
+      setStatus('ok', 'Live retrieval');
+      if (state.recorded) {
+        applyHealth(d, 'Model: none on this server, examples ' + recordingNote(state.recorded));
+        banner('info', '<b>Retrieval is live. The language model is switched off on this server.</b> The example questions replay full answers ' + h(recordingNote(state.recorded)) + ', each with its sources, claim check and retrieval trace. Your own questions run live through retrieval, reranking and the relevance gate, and come back as the passages found, quoted and not summarised.');
+      } else {
+        applyHealth(d, 'Model: none on this server');
+        banner('warn', '<b>No language model key is configured on this server.</b> Answers quote the retrieved passages directly.');
+      }
       return 'ok';
     }
-    if (d.status === 'initializing') { setStatus('', 'Indexing documents'); banner('info', 'LEXAURA is indexing its documents for the first time. This takes a few minutes. The page will update when it is ready.'); return 'wait'; }
+    applyHealth(d);
+    if (d.status === 'ok') { setStatus('ok', 'Live'); return 'ok'; }
+    if (d.status === 'initializing') { setStatus('', 'Indexing documents'); banner('info', 'LexAura is indexing its documents for the first time. This takes a few minutes. The page will update when it is ready.'); return 'wait'; }
     setStatus('off', 'Degraded'); banner('err', 'The backend is running but its document index is not available' + (d.ingestion_error ? ': ' + h(d.ingestion_error) : '.')); return 'wait';
   } catch (e) { return 'down'; }
 }
 async function enterRecordedMode() {
-  try {
-    var res = await fetch('demo-data.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error('none');
-    state.demo = await res.json();
-    if (!state.demo.queries) throw new Error('bad');
-  } catch (e) {
-    state.demo = null; setStatus('off', 'Offline');
-    banner('err', 'The LEXAURA backend cannot be reached. The <a href="https://github.com/PatrickAttankurugu/lexaura">repository</a> has instructions to run it locally.');
+  state.demo = await loadRecording();
+  if (!state.demo) {
+    setStatus('off', 'Offline');
+    banner('err', 'The LexAura API cannot be reached and no recorded answers were found. The <a href="https://github.com/PatrickAttankurugu/lexaura">repository</a> has instructions to run it locally.');
     return;
   }
   setStatus('demo', 'Recorded demo');
-  if (state.demo.health) applyHealth(state.demo.health);
-  banner('info', '<b>Recorded demo.</b> The live backend is offline, so the example questions replay real answers recorded on ' + h((state.demo.recorded_at || '').slice(0, 10)) + ', with their sources, claim checks and retrieval traces. Free-text questions need the backend running.');
+  if (state.demo.health) applyHealth(Object.assign({ version: (state.demo.versions || []).join(', ') }, state.demo.health), 'Answers ' + recordingNote(state.demo));
+  banner('info', '<b>Recorded demo.</b> The API cannot be reached right now, so the example questions replay full answers ' + h(recordingNote(state.demo)) + ', each with its sources, claim check and retrieval trace. Your own questions need the API: the <a href="https://github.com/PatrickAttankurugu/lexaura#run-it">repository</a> runs locally in a few commands.');
   buildExamples(state.demo.queries.map(function (r) { return { label: r.label || r.question, q: r.question, j: r.jurisdiction, oos: r.response.answer_mode === 'abstained' }; }));
 }
-async function boot() {
+/* Resolves once the page knows what it is talking to: a full server, a server with no
+   model key, or nothing. run() waits for it, so an early click is routed correctly. */
+var ready = null;
+async function connect() {
   var attempts = 0;
   while (true) {
     var result = await checkHealth();
-    if (result === 'ok') { if (attempts > 0) banner(null); break; }
+    if (result === 'ok') { if (attempts > 0 && state.llm) banner(null); break; }
     if (result === 'down') { attempts++; if (attempts >= 2) { await enterRecordedMode(); break; } await sleep(1500); continue; }
     await sleep(4000);
   }
+}
+async function boot() {
+  ready = connect();
+  await ready;
   var p = new URLSearchParams(location.search);
   if (p.get('q')) {
     var compare = (p.get('compare') || '').split(',').filter(function (j) { return J_LABEL[j] && j !== 'all'; });
@@ -1105,7 +1177,22 @@ document.addEventListener('click', function (e) {
   }
   if (e.target.id === 'retryBtn' && state.lastRun) { restore(state.lastRun); run(); }
 });
+document.querySelector('.seg').addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  var modes = ['ask', 'compare', 'docs'], ids = { ask: 'modeAsk', compare: 'modeCompare', docs: 'modeDocs' };
+  var next = modes[(modes.indexOf(state.mode) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+  e.preventDefault(); setMode(next); $(ids[next]).focus();
+});
 document.addEventListener('keydown', function (e) {
+  var open = document.querySelector('.overlay.show');
+  if (e.key === 'Tab' && open) {
+    /* Keep focus inside the open dialog. */
+    var items = open.querySelectorAll('button, a[href], input, [tabindex]:not([tabindex="-1"])');
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    return;
+  }
   if (e.key === 'Escape') { if (!closeModals() && state.busy && state.abort) state.abort.abort(); }
   else if (e.key === '/' && document.activeElement !== $('q') && !document.querySelector('.overlay.show')) { e.preventDefault(); $('q').focus(); }
 });

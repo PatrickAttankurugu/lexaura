@@ -74,6 +74,41 @@ async def _record_compare(topic: str, jurisdictions: list[str]) -> dict | None:
     }
 
 
+def _stamped(entry: dict, recording: dict) -> dict:
+    """A kept recording with its own date, model and version filled in.
+
+    Older files carried one date and one model for the whole recording. A kept
+    answer must go on saying when and by which model it was written, whatever
+    the run that kept it was configured with.
+    """
+    health = recording.get("health") or {}
+    usage = (entry.get("response") or {}).get("usage") or {}
+    return {
+        **entry,
+        "recorded_at": entry.get("recorded_at") or recording.get("recorded_at"),
+        "model": entry.get("model") or usage.get("model"),
+        "version": entry.get("version") or health.get("version"),
+    }
+
+
+def summarise_recordings(queries: list[dict]) -> dict:
+    """File-level date, model and version, taken from the generated answers only.
+
+    The page shows these beside every replayed answer, so they describe the
+    answers in the file and never the settings of the run that wrote it.
+    """
+    generated = [q for q in queries if q["response"].get("answer_mode") == "generated"]
+    dates = sorted({q["recorded_at"] for q in generated if q.get("recorded_at")})
+    models = sorted({q["model"] for q in generated if q.get("model")})
+    versions = sorted({q["version"] for q in generated if q.get("version")})
+    return {
+        "recorded_at": dates[0] if dates else None,
+        "recorded_until": dates[-1] if dates else None,
+        "models": models,
+        "versions": versions,
+    }
+
+
 def refresh_scorecard() -> None:
     """Copy the current scorecard into the recording. No model, no index, no cost."""
     data = json.loads(OUT_PATH.read_text(encoding="utf-8"))
@@ -90,26 +125,30 @@ async def main() -> None:
     previous = json.loads(OUT_PATH.read_text(encoding="utf-8")) if OUT_PATH.exists() else {}
     previous_by_question = {q["question"]: q for q in previous.get("queries", [])}
 
+    now = datetime.now(UTC).isoformat()
     queries = []
     for label, question, jurisdiction in QUESTIONS:
         result = await answer_question(question, jurisdiction, 5, include_trace=True)
         if result["answer_mode"] == "extractive" and question in previous_by_question:
-            # The LLM was unavailable for this one: keep the earlier real recording.
+            # The LLM was unavailable for this one: keep the earlier real recording,
+            # with the date and model it was actually recorded with.
             logger.warning("kept_previous_recording", question=question[:60])
-            queries.append(previous_by_question[question])
+            queries.append(_stamped(previous_by_question[question], previous))
             continue
-        queries.append({"label": label, "question": question, "jurisdiction": jurisdiction, "response": result})
+        queries.append({
+            "label": label, "question": question, "jurisdiction": jurisdiction,
+            "recorded_at": now, "model": (result.get("usage") or {}).get("model"), "version": __version__,
+            "response": result,
+        })
         logger.info("recorded", question=question[:60], mode=result["answer_mode"])
 
     compare = await _record_compare(*COMPARE)
     corpus = get_corpus_stats()
     data = {
-        "recorded_at": datetime.now(UTC).isoformat(),
+        **summarise_recordings(queries),
         "health": {
             "documents_indexed": corpus["documents"],
             "chunks_indexed": corpus["chunks"],
-            "model": active_model_name(),
-            "version": __version__,
         },
         "corpus": corpus,
         "scorecard": json.loads(SCORECARD_PATH.read_text(encoding="utf-8")) if SCORECARD_PATH.exists() else None,

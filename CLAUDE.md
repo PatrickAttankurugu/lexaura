@@ -89,7 +89,22 @@ on LLM endpoints (`RATE_LIMIT_LLM`) and a server-wide daily call cap (`LLM_DAILY
 Push to GitHub, then pull on the server and run `scripts/deploy.sh`. Never copy files to a server.
 Full steps: `deploy/README.md`. `vercel.json` serves `frontend/` as a static site; the build writes
 `LEXAURA_API_BASE` into `frontend/config.js`. Never hardcode a backend host (patrickaiafrica.com has
-lapsed). When no backend answers, the site falls back to the recorded demo.
+lapsed).
+
+The page has three states, decided by `/health` in `connect()`:
+
+1. **Full**: the API answers and has a model key. Everything is live.
+2. **Live retrieval**: the API answers with `llm_configured: false`. Typed questions run live and
+   come back extractive; the example questions replay `frontend/demo-data.json`.
+3. **Recorded demo**: no API answers. Only the example questions work, all replayed.
+
+Every replayed answer shows the date and model it was recorded with. `scripts/record_demo.py` stamps
+each answer and never restamps one it kept, so the label stays true when the recorder runs without a
+key. After a paid generation run or a model change, re-record (`python scripts/record_demo.py`, about
+USD 0.10) so the examples match the model the scorecard was measured on. `frontend/og.png` shows four
+scorecard figures: regenerate it when they change.
+
+The product name is written LexAura in prose. The header wordmark is upper case by CSS only.
 
 ## Upload mode
 

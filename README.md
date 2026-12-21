@@ -5,10 +5,22 @@ passage, each claim is checked against the passage it cites, and the system decl
 does not cover the question. The evaluation is published in full, including where the system fails.
 
 [![CI](https://github.com/PatrickAttankurugu/lexaura/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickAttankurugu/lexaura/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**[Live demo](https://lexaura.patrickattankurugu.com)** · **[Case study](https://patrickattankurugu.com/projects/lexaura)** · **[Full scorecard](eval/SCORECARD.md)**
+
+[![LexAura: answers on African financial regulation, checked against the source](frontend/og.png)](https://lexaura.patrickattankurugu.com)
 
 Corpus: 36 documents (23 official instruments, 13 hand-written summaries labelled as synthetic),
-5,946 passages, covering Nigeria, Ghana, Kenya, South Africa and the FATF standards. It runs locally
-in a few commands (see [Run it](#run-it)). There is no hosted backend at the moment.
+5,946 passages, covering Nigeria, Ghana, Kenya, South Africa and the FATF standards.
+
+**What the live demo is.** Retrieval, reranking, the relevance gate and upload mode run live against
+a hosted API. That server has no model key, so the seven example questions replay full answers
+recorded from the pipeline, each labelled with the date and the model that wrote it, and a question
+you type comes back as the passages found, quoted and not summarised. The hosted index holds 35 of
+the 36 documents (a Central Bank of Kenya guidance note is missing from it); every number below was
+measured locally on all 36. To get generated answers to your own questions, run it locally with a
+model key (see [Run it](#run-it)).
 
 ## Results in one table
 
@@ -187,7 +199,7 @@ Without `ANTHROPIC_API_KEY` answers are extractive (quoted passages). `LLM_PROVI
 `requirements.lock` lists the exact versions the scorecard was measured with.
 
 ```bash
-pytest                                                 # 245 tests pass, 10 integration tests skip without a live server
+pytest                                                 # 250 tests pass, 10 integration tests skip without a live server
 ruff check backend scripts tests
 python scripts/evaluate.py --retrieval-only            # retrieval and gate sections: free, deterministic
 python scripts/evaluate.py --max-usd 2 --save-answers eval/runs/answers.jsonl   # generation run on Claude, about USD 1
@@ -263,4 +275,10 @@ Africa's FIC Act with FIC and SARB guidance. Full list: `backend/data/regulatory
 Thirteen summaries are tagged `synthetic_fallback` and badged in the UI. This is a research aid, not
 legal advice, and the corpus is a snapshot.
 
-Built by [Patrick Attankurugu](https://github.com/PatrickAttankurugu).
+## Licence
+
+The code is released under the [MIT licence](LICENSE). The regulatory documents in
+`backend/data/pdfs/` are public instruments that belong to the bodies that issued them and are
+included only so the corpus can be rebuilt.
+
+Built by [Patrick Attankurugu](https://patrickattankurugu.com).
